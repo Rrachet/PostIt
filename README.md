@@ -26,7 +26,7 @@ Open http://localhost:3000. `npm run doctor` says what is missing, and fetches t
 
 ## Run it on GitHub
 
-On the repository page choose **Code**, then **Codespaces**, then **Create codespace**. When setup finishes, run `npm start` in its terminal and open port 3000. Pick a 4-core machine; Codespaces has a free monthly allowance and then charges.
+On the repository page choose **Code**, then **Codespaces**, then **Create codespace**. When setup finishes, PostIt starts by itself and opens on port 3000. To let someone else try it, open the **Ports** tab, right-click port 3000 and set its visibility to Public. It stops when the codespace goes to sleep, so this is for testing, not for real shops.
 
 ## How it works
 
