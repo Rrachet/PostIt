@@ -1,0 +1,20 @@
+# PostIt with automatic https. Usage: SITE=your-domain.com docker compose up -d --build
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      CLIENT_IP_HEADER: x-forwarded-for
+      REELS_PER_DAY: ${REELS_PER_DAY:-3}
+      TOTAL_REELS_PER_DAY: ${TOTAL_REELS_PER_DAY:-100}
+    volumes: ["data:/data"]
+    shm_size: 1gb
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${SITE:?Set SITE to your domain} --to app:3000
+    ports: ["80:80", "443:443"]
+    volumes: ["certs:/data"]
+    depends_on: [app]
+volumes: { data: {}, certs: {} }

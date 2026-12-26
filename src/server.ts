@@ -43,6 +43,8 @@ function tooMany(key: string, max: number) {
   const t = tries.get(key); if (!t || t.until < now) { tries.set(key, { n: 1, until: now + 15 * 60_000 }); return false; }
   return ++t.n > max;
 }
+// Our proxy adds the real address last; anything before it was sent by the visitor and can't be trusted.
+const address = (c: C) => (config.ipHeader && c.req.header(config.ipHeader)?.split(",").pop()?.trim()) || getConnInfo(c).remote.address;
 const secure = (c: C) => (c.req.header("x-forwarded-proto") ?? new URL(c.req.url).protocol).startsWith("https");
 const welcome = (c: C, user: string) => { setCookie(c, "s", d.startSession(user), { httpOnly: true, sameSite: "Lax", path: "/", secure: secure(c), maxAge: 90 * 86400 }); return c.redirect(d.getShop(user) ? "/new" : "/shop", 303); };
 const me = (c: C) => d.sessionUser(getCookie(c, "s"));
@@ -53,7 +55,7 @@ app.get("/signup", (c) => me(c) ? c.redirect("/new") : c.html(v.login("up")));
 for (const mode of ["login", "signup"] as const) app.post(`/${mode}`, async (c) => {
   const f = await c.req.parseBody(), typed = tidy(f.phone, 16), phone = cleanPhone(typed), pw = String(f.password ?? "").slice(0, 100), m = mode === "login" ? "in" : "up";
   if (!phone) return c.html(v.login(m, "Enter a 10-digit Indian mobile number.", typed), 400);
-  if (tooMany(`p:${phone}`, 10) || tooMany(`a:${getConnInfo(c).remote.address}`, 200)) return c.html(v.login(m, "Too many tries. Wait 15 minutes, then try again.", typed), 429);
+  if (tooMany(`p:${phone}`, 10) || tooMany(`a:${address(c)}`, 200)) return c.html(v.login(m, "Too many tries. Wait 15 minutes, then try again.", typed), 429);
   if (mode === "login") { const u = d.logIn(phone, pw); return u ? welcome(c, u) : c.html(v.login("in", "That number and password don't match.", typed), 401); }
   if ([...pw].length < 8) return c.html(v.login("up", "Use a password of at least 8 characters.", typed), 400);
   const u = d.signUp(phone, pw);

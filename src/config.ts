@@ -11,6 +11,8 @@ const num = (name: string, fallback: number) => {
 
 export const config = {
   port: num("PORT", 3000),
+  /** Behind a host's proxy: the header it puts the visitor's address in, such as x-forwarded-for. Leave unset when there is no proxy, or visitors could fake it. */
+  ipHeader: process.env.CLIENT_IP_HEADER ?? "",
   dataDir: resolve(process.env.DATA_DIR ?? ".data"),
   reelsPerDay: num("REELS_PER_DAY", 3),
   uploadsPerDay: num("UPLOADS_PER_DAY", 10),

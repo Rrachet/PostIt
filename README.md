@@ -73,9 +73,21 @@ npm run admin -- reset-password 9876543210
 npm test
 ```
 
+## Put it online
+
+Use any Linux server with Docker, 2 CPUs and 4 GB of memory. Point your domain at the server's address, then:
+
+```bash
+git clone https://github.com/Rrachet/PostIt.git && cd PostIt
+SITE=your-domain.com docker compose up -d --build
+```
+
+Caddy sets up https by itself. No domain yet? For a server at 203.0.113.7, use `SITE=203-0-113-7.sslip.io`. To update, run `git pull` and the second line again. Admin commands become `docker compose exec app npm run admin -- stats`.
+
+On a host with its own proxy, set `CLIENT_IP_HEADER` to the header that carries the visitor's address, or everyone shares one login limit.
+
 ## Before real shops use it
 
-- **Hosting.** It needs one always-on machine with a disk that survives restarts, https, and about 4 CPUs and 8 GB of memory.
 - **Phone numbers aren't checked by SMS**, so someone could sign up with a number that isn't theirs. Forgotten passwords need the command above.
 - **Backups.** Nothing backs up `.data/` yet.
 - The privacy and terms pages are plain drafts. Have someone qualified read them.

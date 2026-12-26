@@ -74,6 +74,12 @@ test("password guessing is slowed down", async () => {
   const phone = "9811122233"; d.signUp(phone, "password1"); const go = (p: string) => call("/login", undefined, { method: "POST", body: new URLSearchParams({ phone, password: p }) });
   for (let i = 0; i < 10; i++) assert.equal((await go("wrong")).status, 401); assert.equal((await go("password1")).status, 429);
 });
+test("behind a proxy, one busy address doesn't lock out everyone", async () => {
+  config.ipHeader = "x-forwarded-for"; let k = 0;
+  const go = (ip: string) => call("/login", undefined, { method: "POST", headers: { "x-forwarded-for": ip }, body: new URLSearchParams({ phone: `97${10000000 + k++}`, password: "x" }) });
+  for (let i = 0; i < 200; i++) assert.equal((await go(`${i}.1.1.1, 5.5.5.5`)).status, 401);
+  assert.equal((await go("6.6.6.6, 5.5.5.5")).status, 429, "a made-up first address doesn't help"); assert.equal((await go("7.7.7.7")).status, 401); config.ipHeader = "";
+});
 test("video can be read in pieces, as iPhones need", async () => {
   reset(); const a = owner(), r = reviewed(a); writeFileSync(d.outFile(r, "mp4"), "0123456789"); d.db.prepare("UPDATE reels SET status='ready' WHERE id=?").run(r);
   const x = await call(`/reels/${r}/reel.mp4`, a, { headers: { range: "bytes=2-4" } }); assert.equal(x.status, 206); assert.equal(await x.text(), "234"); assert.equal(x.headers.get("content-range"), "bytes 2-4/10");
