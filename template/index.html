@@ -160,6 +160,7 @@
     if (!span.textContent || !box.clientHeight) return;
     span.style.overflowWrap = "normal";
     let lo = +box.dataset.min, hi = +box.dataset.max;
+    if (/[\u0980-\u0D7F]/.test(span.textContent)) box.style.lineHeight = 1.5; // these scripts hang letters below the line
     const ok = (s) => { box.style.fontSize = s + "px"; return span.scrollHeight <= box.clientHeight && span.scrollWidth <= box.clientWidth; };
     if (!ok(lo)) { span.style.overflowWrap = "anywhere"; box.style.fontSize = lo + "px"; return; }
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; ok(mid) ? (lo = mid) : (hi = mid); }
