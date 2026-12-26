@@ -1,7 +1,13 @@
 # Shop reel app: design
 
 Working title only; the product has no name yet.
-Date: 26 December 2026. Status: waiting for approval.
+Date: 26 December 2026. Status: first version built.
+
+**What was built differently.** This document is the original plan. The first version runs as one program on one computer, so that it can be tested without any accounts:
+
+- One Node.js program with a local database and files, in place of Next.js, Supabase and a separate worker.
+- Mobile number and password in place of Google login, which needs a Google sign-in client.
+- Recognition on the same computer by default. Claude is used when credentials are set.
 
 Items marked **(my call)** were not decided by you. Change any of them.
 

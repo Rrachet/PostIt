@@ -106,5 +106,5 @@ test("phone numbers and prices are tidied, words are not", () => {
   for (const s of ["98765 43210", "+91 98765-43210", "09876543210", "919876543210"]) assert.equal(t.cleanPhone(s), "9876543210");
   for (const s of ["12345", "1234567890", "", "98765432101"]) assert.equal(t.cleanPhone(s), null); assert.equal(t.cleanPhone("9198765432"), "9198765432");
   assert.equal(t.tidyPrice("120"), "₹120"); assert.equal(t.tidyPrice("1,299 / kg"), "₹1,299 / kg"); assert.equal(t.tidyPrice("From Rs 50"), "From Rs 50");
-  const c = t.caption({ product: "जलेबी", headline: "मीठा", price: "₹120", offer: "", caption: "" }, shopOf("x", "hi")); assert.match(c, /wa\.me\/919876543210\?text=/); assert.match(c, /₹120/);
+  const c = t.caption({ product: "जलेबी", headline: "मीठा", price: "₹120", offer: "", caption: "" }, shopOf("x", "hi")); assert.match(c, /wa\.me\/919876543210$/); assert.match(c, /₹120/);
 });

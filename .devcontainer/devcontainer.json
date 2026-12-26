@@ -1,0 +1,8 @@
+{
+  "name": "PostIt",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+  "hostRequirements": { "cpus": 4, "memory": "8gb", "storage": "32gb" },
+  "onCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "PostIt", "onAutoForward": "openBrowser" } }
+}

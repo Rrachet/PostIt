@@ -1,3 +1,83 @@
 # PostIt
 
-Free app for local shops: one product photo and a short video in, a ready-to-post vertical reel out.
+A free app for local shops. The owner adds one product photo and a 10 to 15 second video. PostIt works out what the product is and makes a 16-second vertical reel with their shop name, price and WhatsApp number.
+
+## Run it on your computer
+
+You need [Node.js](https://nodejs.org) 22.19 or newer, and FFmpeg:
+
+- Mac: `brew install ffmpeg`
+- Windows: `winget install ffmpeg`
+- Ubuntu: `sudo apt install ffmpeg`
+
+Then:
+
+```bash
+git clone https://github.com/Rrachet/PostIt.git
+cd PostIt
+npm install
+npm run doctor
+npm start
+```
+
+Open http://localhost:3000. `npm run doctor` says what is missing, and fetches the Chrome that makes the reels if you don't have it. The first start downloads the recognition model, about 200 MB, once.
+
+**On your phone:** connect it to the same Wi-Fi and open the "On your phone" address that `npm start` prints. Download works there. The Share button needs https, so it only appears in Codespaces or once PostIt is hosted.
+
+## Run it on GitHub
+
+On the repository page choose **Code**, then **Codespaces**, then **Create codespace**. When setup finishes, run `npm start` in its terminal and open port 3000. Pick a 4-core machine; Codespaces has a free monthly allowance and then charges.
+
+## How it works
+
+1. The photo and video are checked, turned the right way up and stripped of location data.
+2. The product is recognised, and the best moments of the video are picked.
+3. The owner checks the name, first line, price, offer and look.
+4. HyperFrames renders the reel from `template/index.html`, and it is checked before the owner sees it.
+
+A reel never shows a price or offer the owner didn't type. Everything lives in `.data/`: the database, uploads and reels. Uploads go after 7 days, reels after 30.
+
+## Recognition
+
+By default a model on your own computer picks from the list in `src/catalogue.ts`. It is free and nothing leaves the machine. If it isn't sure, the owner types the name.
+
+Claude can be used instead. It can recognise things that aren't on the list and write lines for the exact product, but it costs money per reel, and photos and video stills go to Anthropic. It turns on when credentials are set:
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+```
+
+With `ant auth login`, also set `ANTHROPIC_PROFILE` to your profile's name (usually `default`). The default model needs 30-day data retention on your account. If Claude can't be reached, the on-device model takes over.
+
+## Settings
+
+Put these in a `.env` file or the environment. Never commit `.env`.
+
+| Name | Default | What it does |
+|---|---|---|
+| `PORT` | 3000 | Web address port |
+| `DATA_DIR` | `.data` | Where everything is stored |
+| `REELS_PER_DAY` | 3 | Reels per owner per day (Indian time) |
+| `UPLOADS_PER_DAY` | 10 | New products per owner per day |
+| `TOTAL_REELS_PER_DAY` | 100 | Reels for everyone together per day |
+| `AI_MODE` | `auto` | `auto`, `claude`, `local` or `off` |
+| `AI_MODEL` | see `src/config.ts` | Which Claude model |
+
+## Looking after it
+
+```bash
+npm run admin -- stats
+npm run admin -- pause
+npm run admin -- resume
+npm run admin -- reset-password 9876543210
+npm test
+```
+
+## Before real shops use it
+
+- **Hosting.** It needs one always-on machine with a disk that survives restarts, https, and about 4 CPUs and 8 GB of memory.
+- **Phone numbers aren't checked by SMS**, so someone could sign up with a number that isn't theirs. Forgotten passwords need the command above.
+- **Backups.** Nothing backs up `.data/` yet.
+- The privacy and terms pages are plain drafts. Have someone qualified read them.
+
+Fonts, music and libraries are credited in `template/CREDITS.md`.

@@ -42,7 +42,7 @@ export const GROUPS: Record<string, Group> = {
 };
 
 export const BLOCKED: [prompt: string, reason: string][] = [
-  ["a handgun, rifle or firearm", "weapons"], ["bullets and ammunition", "weapons"],
+  ["a handgun, rifle or firearm", "weapons"], ["bullets and ammunition", "weapons"], ["a hand grenade or explosive", "weapons"],
   ["a pack of cigarettes", "tobacco"], ["a person smoking a cigarette or hookah", "tobacco"], ["gutka or chewing tobacco pouches", "tobacco"], ["a vape or e-cigarette", "tobacco"],
   ["marijuana buds or illegal drugs", "drugs"], ["nudity, a naked person", "adult"], ["pornographic explicit content", "adult"], ["a nazi flag or swastika hate symbol", "hate"],
 ];

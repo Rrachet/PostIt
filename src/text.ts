@@ -15,11 +15,10 @@ export const tidyPrice = (s: unknown) => { const t = tidy(s, 20); return /^\d[\d
 
 export function caption(r: { product: string; headline: string; price: string; offer: string; caption: string }, s: Shop): string {
   const hi = s.lang === "hi";
-  const hello = hi ? `नमस्ते, मैंने आपकी रील देखी। मुझे ${r.product} के बारे में जानना है।` : `Hi, I saw your reel. I'd like to know about ${r.product}.`;
   return [
     r.caption || `${r.headline}\n${r.product}`,
     [r.price, r.offer].filter(Boolean).join("\n"),
     `${s.name}, ${[s.area, s.city].filter(Boolean).join(", ")}`,
-    `${hi ? "WhatsApp करें" : "WhatsApp us"}: ${showPhone(s.whatsapp)}\nhttps://wa.me/91${s.whatsapp}?text=${encodeURIComponent(hello)}`,
+    `${hi ? "WhatsApp करें" : "WhatsApp us"}: ${showPhone(s.whatsapp)}\nhttps://wa.me/91${s.whatsapp}`,
   ].filter(Boolean).join("\n\n");
 }
