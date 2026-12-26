@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[
+  {"id":"style","type":"string","label":"Style","default":"home"},
+  {"id":"palette","type":"number","label":"Colour set","default":0},
+  {"id":"lang","type":"string","label":"Language","default":"en"},
+  {"id":"headline","type":"string","label":"Headline","default":"Fresh from our shop"},
+  {"id":"product","type":"string","label":"Product","default":"Product name"},
+  {"id":"price","type":"string","label":"Price","default":""},
+  {"id":"offer","type":"string","label":"Offer","default":""},
+  {"id":"shop","type":"string","label":"Shop","default":"Shop name"},
+  {"id":"area","type":"string","label":"Area","default":"Area, City"},
+  {"id":"phone","type":"string","label":"Phone","default":"98765 43210"},
+  {"id":"cta","type":"string","label":"Call to action","default":"WhatsApp us"},
+  {"id":"hookAt","type":"string","label":"Photo position, first scene","default":"50% 50%"},
+  {"id":"prodAt","type":"string","label":"Photo position, product scene","default":"50% 50%"},
+  {"id":"ctaAt","type":"string","label":"Photo position, last scene","default":"50% 50%"}
+]'>
+<head>
+<meta charset="utf-8">
+<title>PostIt reel</title>
+<style>/*FONTS*/</style>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); color: var(--ink);
+    --display: "Mukta"; --body: "Mukta"; --dw: 800; --lh: 1.02; font-family: var(--body), "Indic", sans-serif; }
+  .scene { position: absolute; inset: 0; width: 1080px; height: 1920px; overflow: hidden; }
+  .fill { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; object-fit: cover; }
+  .display { font-family: var(--display), "Indic", sans-serif; font-weight: var(--dw); line-height: var(--lh); overflow-wrap: anywhere; }
+  .fit { display: flex; }
+  .fit > span { display: block; width: 100%; transform-origin: 0 50%; }
+  .shade { position: absolute; inset: 0; }
+
+  /* safe area: text sits between y=250 and y=1536 */
+  #hookBox { position: absolute; left: 70px; width: 940px; top: 280px; height: 560px; align-items: flex-start; }
+  #hookShade { background: linear-gradient(180deg, rgba(0,0,0,.72) 0%, rgba(0,0,0,.5) 34%, rgba(0,0,0,0) 58%); }
+  #hookBox { color: #fff; }
+
+  #prodFrame { position: absolute; left: 90px; top: 260px; width: 900px; height: 880px; overflow: hidden; }
+  #prodPhoto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #prodName { position: absolute; left: 90px; top: 1190px; width: 850px; height: 310px; align-items: flex-start; }
+
+  .tag { position: absolute; left: 70px; top: 1370px; max-width: 830px; height: 104px; padding: 0 34px; display: flex; align-items: center;
+    background: var(--accent); color: var(--onAccent); font-weight: 700; font-size: 50px; white-space: nowrap; }
+
+  #offer { background: var(--accent); color: var(--onAccent); }
+  #offerProduct { position: absolute; left: 90px; top: 300px; width: 900px; height: 170px; align-items: flex-end; font-weight: 700; }
+  #priceBox { position: absolute; left: 90px; top: 500px; width: 900px; height: 480px; align-items: center; }
+  #offerBox { position: absolute; left: 90px; top: 1010px; width: 850px; height: 380px; align-items: flex-start; font-weight: 700; }
+  #offer.solo #priceBox, #offer.solo2 #offerBox { display: none; }
+  #offer.solo #offerBox { top: 520px; height: 800px; }
+  #offer.solo2 #priceBox { height: 700px; }
+
+  #cta { background: var(--bg); }
+  #ctaPhoto { position: absolute; left: 0; top: 1400px; width: 1080px; height: 520px; object-fit: cover; }
+  #ctaShop { position: absolute; left: 90px; top: 290px; width: 900px; height: 400px; align-items: flex-end; }
+  #ctaArea { position: absolute; left: 90px; top: 712px; width: 900px; height: 130px; align-items: flex-start; font-weight: 500; }
+  #ctaBtn { position: absolute; left: 90px; top: 960px; width: 900px; height: 340px; background: #0b7a43; color: #fff; display: flex; align-items: center; padding: 0 54px; gap: 44px; }
+  #ctaBtn svg { width: 150px; height: 150px; flex: none; }
+  #ctaWords { flex: 1; min-width: 0; }
+  #ctaText { font-weight: 700; font-size: 62px; line-height: 1.15; }
+  #ctaPhone { font-weight: 800; font-size: 96px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* ---- food: chunky, loud, tilted ---- */
+  #root.s-food { --display: "Baloo 2"; --body: "Mukta"; --lh: .98; }
+  .s-food #prodFrame { border-radius: 50%; width: 940px; height: 940px; left: 70px; top: 215px; border: 26px solid var(--accent); }
+  .s-food .tag { border-radius: 52px; }
+  .s-food #ctaBtn { border-radius: 90px; }
+  .s-food #prodName { top: 1200px; }
+
+  /* ---- fashion: tall high-contrast serif, still and slow ---- */
+  #root.s-fashion { --display: "Rozha One"; --dw: 400; --lh: 1.04; }
+  .s-fashion #hookBox { top: 900px; height: 560px; align-items: flex-end; }
+  .s-fashion #hookShade { background: linear-gradient(0deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.68) 38%, rgba(0,0,0,0) 66%); }
+  .s-fashion #prodFrame { left: 0; top: 0; width: 1080px; height: 1130px; }
+  .s-fashion #prodName { text-align: center; left: 90px; width: 900px; }
+  .s-fashion .tag { background: none; color: #fff; padding: 0; text-shadow: 0 2px 18px rgba(0,0,0,.75), 0 0 4px rgba(0,0,0,.6); font-family: "Rozha One", "Indic", serif; font-weight: 400; font-size: 58px; }
+  .s-fashion #ctaShop, .s-fashion #ctaArea { text-align: center; }
+
+  /* ---- home: price-list clear, big blocks ---- */
+  #root.s-home { --display: "Mukta"; }
+  .s-home #prodFrame { left: 0; top: 250px; width: 1080px; height: 890px; }
+  .s-home #ctaBtn, .s-home .tag { border-radius: 14px; }
+
+  /* ---- services: condensed signage, name first ---- */
+  #root.s-services { --display: "Khand"; --dw: 700; --lh: .94; }
+  .s-services #prodFrame { left: 90px; top: 250px; width: 990px; height: 900px; }
+  .s-services #offer #priceBox { align-items: center; }
+</style>
+<script src="gsap.min.js"></script>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="16" data-width="1080" data-height="1920" data-fps="30">
+
+  <div id="hook" class="scene clip" data-start="0" data-duration="2" data-track-index="1">
+    <img id="hookPhoto" class="fill" src="media/photo.jpg" alt="">
+    <div id="hookShade" class="shade"></div>
+    <div id="hookBox" class="fit display" data-max="270" data-min="60"><span></span></div>
+  </div>
+
+  <div id="prod" class="scene clip" data-start="2" data-duration="3" data-track-index="2">
+    <div id="prodFrame"><img id="prodPhoto" src="media/photo.jpg" alt=""></div>
+    <div id="prodName" class="fit display" data-max="190" data-min="56"><span></span></div>
+  </div>
+
+  <video id="m1" class="fill clip" src="media/m1.mp4" muted playsinline data-start="5" data-duration="2" data-track-index="3"></video>
+  <video id="m2" class="fill clip" src="media/m2.mp4" muted playsinline data-start="7" data-duration="2" data-track-index="4"></video>
+  <video id="m3" class="fill clip" src="media/m3.mp4" muted playsinline data-start="9" data-duration="2" data-track-index="5"></video>
+  <!--M4--><video id="m4" class="fill clip" src="media/m4.mp4" muted playsinline data-start="11" data-duration="2" data-track-index="6"></video><!--/M4-->
+  <div id="tag" class="tag clip" data-start="5" data-duration="/*TAGDUR*/8" data-track-index="8"><span></span></div>
+
+  <!--OFFER--><div id="offer" class="scene clip" data-start="11" data-duration="2" data-track-index="7">
+    <div id="offerProduct" class="fit" data-max="76" data-min="40"><span></span></div>
+    <div id="priceBox" class="fit display" data-max="380" data-min="110"><span></span></div>
+    <div id="offerBox" class="fit" data-max="130" data-min="54"><span></span></div>
+  </div><!--/OFFER-->
+
+  <div id="cta" class="scene clip" data-start="13" data-duration="3" data-track-index="9">
+    <img id="ctaPhoto" src="media/photo.jpg" alt="">
+    <div id="ctaShop" class="fit display" data-max="230" data-min="64"><span></span></div>
+    <div id="ctaArea" class="fit" data-max="62" data-min="38"><span></span></div>
+    <div id="ctaBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 20l1.2-4A8.2 8.2 0 1 1 8.4 19z"/><path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" stroke-width="2.4"/></svg>
+      <div id="ctaWords"><div id="ctaText"></div><div id="ctaPhone"></div></div>
+    </div>
+  </div>
+
+  <audio id="music" src="media/music.m4a" data-start="0" data-duration="16" data-track-index="10" data-volume="1"></audio>
+</div>
+<script>
+(function () {
+  const v = window.__hyperframes.getVariables();
+  const $ = (id) => document.getElementById(id);
+  const root = $("root");
+  // bg, ink, accent, onAccent
+  const PALETTES = {
+    food:     [["#7a1212","#fff3d6","#ffb81c","#4a0b0b"], ["#ffcf33","#5a1200","#c8201f","#fff6df"], ["#0f4a3a","#fff4d8","#ff8a1f","#2a1200"]],
+    fashion:  [["#2a0a1e","#f8e7d2","#d9a441","#2a0a1e"], ["#f3dfe0","#4a0f2b","#7d1740","#fdf1ee"], ["#0c2a2e","#f1ead9","#c98f5b","#0c2023"]],
+    home:     [["#ffffff","#10213f","#ffd21f","#10213f"], ["#dff1ff","#0a2c4d","#e5322d","#ffffff"], ["#113f67","#ffffff","#8fe388","#0d2b45"]],
+    services: [["#101c3d","#ffffff","#ff5a36","#1a0a05"], ["#f4f1ff","#24135f","#5b2be0","#ffffff"], ["#043b3f","#ffffff","#ffe14a","#062c2f"]],
+  };
+  const style = PALETTES[v.style] ? v.style : "home";
+  const p = PALETTES[style][Number(v.palette) % 3 || 0];
+  root.classList.add("s-" + style);
+  ["--bg", "--ink", "--accent", "--onAccent"].forEach((k, i) => root.style.setProperty(k, p[i]));
+  document.documentElement.lang = v.lang === "hi" ? "hi" : "en";
+  if (v.lang === "hi") root.style.setProperty("--lh", "1.2"); // room for vowel marks
+
+  // Owner text goes in as plain text, never as HTML.
+  const put = (sel, text) => { const el = document.querySelector(sel); if (el) el.textContent = String(text ?? ""); };
+  put("#hookBox span", v.headline); put("#prodName span", v.product); put("#tag span", v.product);
+  put("#offerProduct span", v.product); put("#priceBox span", v.price); put("#offerBox span", v.offer);
+  put("#ctaShop span", v.shop); put("#ctaArea span", v.area); put("#ctaText", v.cta); put("#ctaPhone", v.phone);
+  if ($("offer")) { if (!v.price) $("offer").classList.add("solo"); else if (!v.offer) $("offer").classList.add("solo2"); }
+  $("hookPhoto").style.objectPosition = v.hookAt; $("prodPhoto").style.objectPosition = v.prodAt; $("ctaPhoto").style.objectPosition = v.ctaAt;
+
+  // Largest size at which the text fits its box without splitting a word.
+  function fit(box) {
+    const span = box.firstElementChild;
+    if (!span.textContent || !box.clientHeight) return;
+    span.style.overflowWrap = "normal";
+    let lo = +box.dataset.min, hi = +box.dataset.max;
+    const ok = (s) => { box.style.fontSize = s + "px"; return span.scrollHeight <= box.clientHeight && span.scrollWidth <= box.clientWidth; };
+    if (!ok(lo)) { span.style.overflowWrap = "anywhere"; box.style.fontSize = lo + "px"; return; }
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; ok(mid) ? (lo = mid) : (hi = mid); }
+    box.style.fontSize = lo + "px";
+  }
+  function fitLine(el, max, width) { let s = max; el.style.fontSize = s + "px"; while (el.scrollWidth > width && s > 34) el.style.fontSize = --s + "px"; }
+  function fitAll() {
+    document.querySelectorAll(".fit").forEach(fit);
+    fitLine($("ctaPhone"), 96, $("ctaWords").clientWidth);
+    fitLine($("ctaText"), 62, $("ctaWords").clientWidth);
+    const t = $("tag"), s = t.firstElementChild; let z = style === "fashion" ? 58 : 50;
+    t.style.fontSize = z + "px"; while (s.scrollWidth > 762 && z > 30) t.style.fontSize = --z + "px";
+  }
+  fitAll();
+  document.fonts.ready.then(fitAll);
+
+  const tl = gsap.timeline({ paused: true });
+  const slow = style === "fashion";
+  const ease = slow ? "sine.out" : "power3.out", d = slow ? 0.6 : 0.32;
+  // The headline is readable from the first frame, which many apps use as the thumbnail.
+  tl.fromTo("#hookPhoto", { scale: 1.02 }, { scale: slow ? 1.1 : 1.18, duration: 2, ease: "none" }, 0);
+  if (style === "food") tl.fromTo("#hookBox span", { scale: 0.92, rotation: 0 }, { scale: 1, rotation: -2, duration: 0.3, ease: "back.out(2)" }, 0);
+  else if (style === "services") tl.fromTo("#hookBox span", { x: -30 }, { x: 0, duration: 0.3, ease }, 0);
+  else tl.fromTo("#hookBox span", { y: slow ? 20 : 50 }, { y: 0, duration: slow ? 0.6 : 0.3, ease }, 0);
+
+  if (style === "food") tl.fromTo("#prodFrame", { scale: 0.6, rotation: -18 }, { scale: 1, rotation: 0, duration: 0.45, ease: "back.out(1.5)" }, 2);
+  else if (style === "services") tl.fromTo("#prodFrame", { x: 500 }, { x: 0, duration: 0.4, ease }, 2);
+  else if (style === "home") tl.fromTo("#prodFrame", { y: -140 }, { y: 0, duration: 0.4, ease }, 2);
+  else tl.fromTo("#prodFrame", { opacity: 0 }, { opacity: 1, duration: 0.5, ease }, 2);
+  tl.fromTo("#prodPhoto", { scale: 1.12 }, { scale: 1, duration: 3, ease: "none" }, 2);
+  tl.fromTo("#prodName span", { y: 70, opacity: 0 }, { y: 0, opacity: 1, duration: d, ease }, 2.2);
+
+  tl.fromTo("#tag span", { opacity: 0 }, { opacity: 1, duration: 0.3, ease }, 5.05);
+  if ($("offer")) {
+    tl.fromTo("#offerProduct span", { opacity: 0 }, { opacity: 1, duration: 0.2, ease }, 11);
+    tl.fromTo("#priceBox span", { scale: slow ? 0.94 : 0.6, opacity: 0 }, { scale: 1, opacity: 1, duration: slow ? 0.4 : 0.28, ease: slow ? ease : "back.out(1.8)" }, 11.05);
+    tl.fromTo("#offerBox span", { y: 50, opacity: 0 }, { y: 0, opacity: 1, duration: 0.28, ease }, v.price ? 11.25 : 11.05);
+  }
+  tl.fromTo("#ctaPhoto", { scale: 1.12 }, { scale: 1, duration: 3, ease: "none" }, 13);
+  tl.fromTo("#ctaShop span", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: d, ease }, 13);
+  tl.fromTo("#ctaArea span", { opacity: 0 }, { opacity: 1, duration: d, ease }, 13.15);
+  tl.fromTo("#ctaBtn", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: d, ease }, 13.25);
+  tl.to("#ctaBtn", { scale: 1.04, duration: 0.25, yoyo: true, repeat: 3, ease: "sine.inOut" }, 14.5);
+  window.__timelines = window.__timelines || {};
+  window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>

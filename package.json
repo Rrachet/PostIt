@@ -1,0 +1,32 @@
+{
+  "name": "postit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "A shop owner adds a product photo and a short video, and gets a finished marketing reel.",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "dev": "node --disable-warning=ExperimentalWarning --watch-path=src src/server.ts",
+    "doctor": "node --disable-warning=ExperimentalWarning src/doctor.ts",
+    "admin": "node --disable-warning=ExperimentalWarning src/admin.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "music": "node scripts/make-music.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@hono/node-server": "^2.2.0",
+    "@huggingface/transformers": "^4.3.2",
+    "hono": "^5.0.6",
+    "hyperframes": "^0.10.74",
+    "sharp": "^0.35.6",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
