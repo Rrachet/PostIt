@@ -2,6 +2,16 @@
 
 A free app for local shops. The owner adds one product photo and a 10 to 15 second video. PostIt works out what the product is and makes a 16-second vertical reel with their shop name, price and WhatsApp number.
 
+## The website (Vercel)
+
+One page. The owner adds a photo and a video and taps **Make my reel**. Only then does `api/start.js` start a machine ([Vercel Sandbox](https://vercel.com/docs/sandbox)) just for that reel. The page sends the files straight to it, `src/box.ts` makes the reel, and the machine is wiped within 15 minutes. Nothing runs when nobody is using it. There is no login and nothing is stored, so the owner has to download the reel.
+
+To deploy, import this repository in Vercel and press Deploy. Change no settings: `vercel.json` has them. Each deployment sets up one machine, makes a test reel on it and saves a copy that every submission starts from (`api/_prepare.js`). If the test reel fails, the deployment fails and the live site stays as it was.
+
+Limits: 5 reels a day per phone, 20 per internet address (`api/start.js`), plus the Sandbox allowance of the Vercel plan. One reel uses about 90 seconds of computing time.
+
+The rest of this file is about the full app with logins and saved reels, which runs on one computer or server.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.19 or newer, and FFmpeg:

@@ -1,0 +1,6 @@
+body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+main > .error { margin: 16px 0; }
+#form { margin-top: 18px; }
+#edit { margin: 8px 0 18px; }
+#done .stack + details { margin-top: 18px; }
+a.second { display: block; font: 700 18px/1.2 Baloo, Mukta, sans-serif; border-radius: 10px; padding: 14px 20px 11px; text-align: center; text-decoration: none; }

@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PostIt: a ready reel for your shop</title>
+<meta name="description" content="Add one photo and a short video of what you sell. Get a finished reel with your shop name and WhatsApp number, free.">
+<meta name="theme-color" content="#16389c"><link rel="icon" href="/static/icon.svg"><link rel="apple-touch-icon" href="/static/icon-192.png"><link rel="stylesheet" href="/static/app.css"><link rel="stylesheet" href="/page.css"></head>
+<body>
+<header class="board"><p class="board-name" id="board-name">Your product. A ready reel.</p><p class="board-sub" id="board-sub">Free for every local shop</p></header>
+<main>
+<p class="error" role="alert" id="error" hidden></p>
+
+<form id="form" class="stack" novalidate>
+  <p class="lead">Add one photo and a short video of what you sell. In about two minutes you get a reel with your shop name and WhatsApp number.</p>
+  <label class="pick" id="photo-pick"><input type="file" name="photo" accept="image/jpeg,image/png,image/webp"><span class="pick-view"></span><span class="pick-text"><b>Add a photo</b><small>One product, close up, in good light</small></span></label>
+  <label class="pick" id="video-pick"><input type="file" name="video" accept="video/mp4,video/quicktime,video/webm,video/*"><span class="pick-view"></span><span class="pick-text"><b>Add a video</b><small>10 to 15 seconds. Hold the phone upright and move slowly around the product.</small></span></label>
+  <label>Shop name<input name="shop" maxlength="40" placeholder="Lakshmi Sarees" autocomplete="organization"></label>
+  <label>WhatsApp number<input name="whatsapp" type="tel" inputmode="numeric" maxlength="16" placeholder="98765 43210" autocomplete="tel-national"></label>
+  <label><span>Area and city <i>(optional)</i></span><input name="area" maxlength="60" placeholder="Ameerpet, Hyderabad"></label>
+  <div class="two"><label><span>Price <i>(optional)</i></span><input name="price" maxlength="20" placeholder="₹120"></label>
+  <label><span>Offer <i>(optional)</i></span><input name="offer" maxlength="40" placeholder="Open till 10 pm"></label></div>
+  <fieldset><legend>Language in your reel</legend><div class="choices"><label><input type="radio" name="lang" value="en" checked><span>English</span></label><label><input type="radio" name="lang" value="hi"><span lang="hi">हिन्दी</span></label></div></fieldset>
+  <label class="check"><input type="checkbox" name="consent"><span>I took these or may use them, and anyone shown has agreed.</span></label>
+  <button class="main">Make my reel</button>
+  <p class="fine"><a href="/about.html">Privacy and terms</a></p>
+</form>
+
+<section id="working" hidden>
+  <h1 id="work-title">Sending your photo and video</h1>
+  <progress max="100" id="bar"></progress>
+  <p class="lead" id="work-text" aria-live="polite"></p>
+</section>
+
+<form id="ask" class="stack" hidden novalidate>
+  <h1>What is this product?</h1>
+  <p>We couldn't tell from the photo. Type its name and we'll do the rest.</p>
+  <label>Product name<input name="product" maxlength="30"></label>
+  <button class="main">Make my reel</button>
+</form>
+
+<section id="done" hidden>
+  <h1 id="done-title">Your reel is ready</h1>
+  <video class="reel" id="reel" controls playsinline></video>
+  <div class="stack">
+    <button class="main" id="share" hidden>Share</button>
+    <a class="main" id="download" download="reel.mp4">Download</a>
+    <p class="note">Save it now. We don't keep a copy.</p>
+    <label>Caption for your post<textarea id="caption" rows="8" readonly></textarea></label>
+    <button class="second" id="copy">Copy caption</button>
+  </div>
+  <details id="edit-box"><summary>Change the words or the look</summary>
+  <form id="edit" class="stack" novalidate>
+    <label>Product name<input name="product" maxlength="30"></label>
+    <label>First line of the reel<input name="headline" maxlength="40"><small>Up to 6 words work best.</small></label>
+    <div class="two"><label>Price<input name="price" maxlength="20"></label><label>Offer<input name="offer" maxlength="40"></label></div>
+    <fieldset><legend>Look</legend><div class="looks">
+      <label><input type="radio" name="style" value="food"><span class="look look-food"><b>Bold</b><small>Sweets, snacks, meals</small></span></label>
+      <label><input type="radio" name="style" value="fashion"><span class="look look-fashion"><b>Elegant</b><small>Clothes, jewellery, shoes</small></span></label>
+      <label><input type="radio" name="style" value="home"><span class="look look-home"><b>Clean</b><small>Kirana, electronics, decor</small></span></label>
+      <label><input type="radio" name="style" value="services"><span class="look look-services"><b>Signboard</b><small>Salon, repair, classes</small></span></label>
+    </div></fieldset>
+    <button class="second">Make it again</button>
+  </form></details>
+  <button class="plain" id="again">Make another reel</button>
+</section>
+</main>
+<script type="module" src="/app.js"></script>
+</body></html>

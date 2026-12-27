@@ -5,13 +5,8 @@ import { config } from "./config.ts";
 import { preparePhoto, probeVideo, stills, UserError, type VideoInfo } from "./media.ts";
 import { manual, spaced, understand, type Understanding } from "./understand.ts";
 import { render } from "./render.ts";
-import { showPhone } from "./text.ts";
+import { refusal, showPhone } from "./text.ts";
 
-const REFUSED: Record<string, string> = {
-  adult: "This looks like adult content", weapons: "This looks like a weapon", drugs: "This looks like illegal drugs",
-  tobacco: "This looks like tobacco or vaping", hate: "This looks like hateful content", child_safety: "This may not be safe for children", other: "This isn't something we can use",
-};
-const refusal = (reason: string | null) => `${REFUSED[reason ?? "other"] ?? REFUSED.other}, which we don't make reels for. If that's wrong, try a clearer photo of just the product.`;
 const seedOf = (s: string) => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 
 async function doUnderstand(job: d.Job & { reel: d.Reel }) {

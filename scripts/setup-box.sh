@@ -1,0 +1,20 @@
+#!/bin/bash
+# Prepares a fresh Ubuntu machine with Node. Run "system <user>" as root, then "app" as that user.
+set -euo pipefail
+umask 022
+if [ "$1" = system ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends ffmpeg ca-certificates unzip libnss3 libnspr4 libatk1.0-0t64 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libxkbcommon0 \
+    libxcomposite1 libxdamage1 libxfixes3 libxrandr2 libgbm1 libasound2t64 libpango-1.0-0 libcairo2 libatspi2.0-0t64 libdbus-1-3 libx11-xcb1 libxext6 >/dev/null
+  install -d -m 755 -o "$2" /opt/postit
+else
+  # The renderer only runs from folders that no other account can change.
+  tar xzf /tmp/postit.tgz -C /opt/postit --no-same-permissions; cd /opt/postit; chmod -R go-w .
+  export HOME=/opt/postit/home DATA_DIR=/opt/postit/data HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1; mkdir -p "$HOME" "$DATA_DIR"
+  npm ci --omit=dev --no-audit --no-fund
+  node src/doctor.ts
+  # One real reel, so a machine that can't make them never goes live.
+  node scripts/test-box.mjs
+  rm -rf "$DATA_DIR/job" "$HOME/.npm" /tmp/postit.tgz
+fi

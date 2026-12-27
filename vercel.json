@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci --prefix api",
+  "buildCommand": "node api/_prepare.js",
+  "outputDirectory": "dist",
+  "regions": ["bom1"],
+  "functions": { "api/*.js": { "maxDuration": 60 } },
+  "headers": [{ "source": "/static/fonts/(.*)", "headers": [{ "key": "cache-control", "value": "public, max-age=31536000, immutable" }] }]
+}

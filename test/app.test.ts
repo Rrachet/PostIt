@@ -114,3 +114,8 @@ test("phone numbers and prices are tidied, words are not", () => {
   assert.equal(t.tidyPrice("120"), "₹120"); assert.equal(t.tidyPrice("1,299 / kg"), "₹1,299 / kg"); assert.equal(t.tidyPrice("From Rs 50"), "From Rs 50");
   const c = t.caption({ product: "जलेबी", headline: "मीठा", price: "₹120", offer: "", caption: "" }, shopOf("x", "hi")); assert.match(c, /wa\.me\/919876543210$/); assert.match(c, /₹120/);
 });
+
+test("a caption has no stray comma when the area is blank", () => {
+  const c = t.caption({ product: "Jalebi", headline: "Hot today", price: "", offer: "", caption: "" }, { name: "Test Shop", area: "", city: "", whatsapp: "9876543210", lang: "en" });
+  assert.match(c, /^Test Shop$/m);
+});

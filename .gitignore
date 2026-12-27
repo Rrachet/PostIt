@@ -8,3 +8,6 @@ next-env.d.ts
 *.tsbuildinfo
 worker/models/
 .vercel/
+
+dist/
+api/_machine.js
