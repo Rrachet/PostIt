@@ -26,7 +26,7 @@ export function run(cmd: string, args: string[], opts: { timeout?: number; cwd?:
 }
 
 // Only read local files, whatever an uploaded file claims to contain.
-const LOCAL = ["-protocol_whitelist", "file"];
+export const LOCAL = ["-protocol_whitelist", "file"];
 
 export type VideoInfo = { duration: number; width: number; height: number; hdr: boolean };
 
@@ -62,7 +62,7 @@ export async function preparePhoto(src: string, dest: string) {
   }
 }
 
-const tone = (hdr: boolean) => hdr ? "zscale=t=linear:npl=100,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv," : "";
+export const tone = (hdr: boolean) => hdr ? "zscale=t=linear:npl=100,tonemap=hable:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv," : "";
 
 /** One small still every half second. Returns their times. */
 export async function stills(video: string, dir: string, info: VideoInfo): Promise<{ t: number; file: string }[]> {

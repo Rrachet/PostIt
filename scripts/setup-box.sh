@@ -14,6 +14,8 @@ else
   export HOME=/opt/postit/home DATA_DIR=/opt/postit/data HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1; mkdir -p "$HOME" "$DATA_DIR"
   npm ci --omit=dev --no-audit --no-fund
   node src/doctor.ts
+  node scripts/template4u.mjs
+  node src/cutout.ts   # downloads the background remover
   # One real reel, so a machine that can't make them never goes live.
   node scripts/test-box.mjs
   rm -rf "$DATA_DIR/job" "$HOME/.npm" /tmp/postit.tgz

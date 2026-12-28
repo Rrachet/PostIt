@@ -1,6 +1,6 @@
 # PostIt
 
-A free app for local shops. The owner adds one product photo and a 10 to 15 second video. PostIt works out what the product is and makes a 16-second vertical reel with their shop name, price and WhatsApp number.
+A free app for local shops. The owner adds one product photo and a 10 to 15 second video. PostIt works out what the product is and makes a vertical reel that keeps their voice.
 
 ## The website (Vercel)
 
@@ -103,3 +103,13 @@ On a host with its own proxy, set `CLIENT_IP_HEADER` to the header that carries 
 - The privacy and terms pages are plain drafts. Have someone qualified read them.
 
 Fonts, music and libraries are credited in `template/CREDITS.md`.
+
+## How a reel is made
+
+1. **Understand.** `src/looker.ts` recognises the product and picks the best shots. `src/studio.ts` finds where the owner is talking.
+2. **Photo.** `src/cutout.ts` removes the background with BiRefNet lite. If there is no clean cut-out, the tidied photo is used in a window.
+3. **Video.** FFmpeg steadies, cleans and sharpens it. Small or sideways video sits in a card, so it isn't stretched until it blurs.
+4. **Sound.** The voice is cleaned and made louder, and the music drops under it. With no voice in the video, the music plays alone.
+5. **Reel.** `src/reel.ts` fills `template/reel.html` with the prompt and renders it with HyperFrames. The four looks (Play Mode, Warm Grain, Swiss Grid, Vignelli) and the shimmer, grain and grid wipe effects come from [Template4U](https://github.com/Rrachet/Template4U). `scripts/template4u.mjs` fetches the effects again at every deployment.
+
+The background remover needs about 6 GB of memory for ten seconds, so each AI step runs in its own process, one after the other.

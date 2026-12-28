@@ -1,14 +1,16 @@
 // Runs inside a machine that Vercel starts for one submission. It studies a photo and a video, offers a prompt, makes the reel, and is thrown away.
+import { fork, type ChildProcess } from "node:child_process";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, createWriteStream, mkdirSync, rmSync, statSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { Transform } from "node:stream";
 import { join } from "node:path";
 import { config } from "./config.ts";
-import { load } from "./local-ai.ts";
 import { preparePhoto, probeVideo, stills, UserError, type VideoInfo } from "./media.ts";
-import { aiName, understand, type Understanding } from "./understand.ts";
-import { render, STYLES, TRACKS, type Style } from "./render.ts";
+import type { Understanding } from "./understand.ts";
+import { STYLES, TRACKS, type Style } from "./render.ts";
+import { makeReel } from "./reel.ts";
+import { findSpeech, planReel, productShot, refineVideo, shapeOf, type Product, type Speech } from "./studio.ts";
 import { CLOSINGS, LANGS, type Lang } from "./catalogue.ts";
 import { refusal, tidy } from "./text.ts";
 
@@ -19,11 +21,21 @@ rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true 
 const at = (f: string) => join(dir, f);
 
 type State = "waiting" | "looking" | "prompt" | "making" | "ready" | "failed" | "refused";
-const job = { state: "waiting" as State, step: "", progress: 0, error: "", got: { photo: false, video: false }, looks: 0, made: 0 };
+const job = { state: "waiting" as State, step: "", progress: 0, error: "", fault: "", got: { photo: false, video: false }, looks: 0, made: 0 };
 let info: VideoInfo | null = null, ai: Understanding | null = null, reel: Record<string, unknown> | null = null;
+let speech: Speech = null, studio: Promise<Product> | null = null;
+
+let looker: ChildProcess | null = null;
+const startLooker = () => { const c = looker = fork(join(import.meta.dirname, "looker.ts"), [], { execArgv: ["--disable-warning=ExperimentalWarning"] }); c.on("error", (e) => console.error("[box] looker:", e.message)); c.once("exit", () => { if (looker === c) looker = null; }); return c; };
+/** Has the photo and stills studied in a separate process. */
+const study = (...job: [string, { t: number; file: string }[], number, number]) => new Promise<Understanding>((ok, no) => {
+  const c = looker ?? startLooker(), late = setTimeout(() => c.kill("SIGKILL"), 120_000); let seen: Understanding | null = null;
+  c.once("message", (m: any) => { seen = m.seen; }); c.once("exit", () => { clearTimeout(late); seen ? ok(seen) : no(new Error("studying stopped early")); }); c.send(job);
+});
 
 const fail = (e: unknown) => {
   if (!(e instanceof UserError)) console.error("[box]", e);
+  job.fault = `${job.state}-${job.step}`;
   job.state = "failed"; job.error = e instanceof UserError ? e.message : "Something went wrong. Try again.";
 };
 
@@ -31,12 +43,16 @@ const fail = (e: unknown) => {
 async function look() {
   try {
     job.step = "video"; info = await probeVideo(at("video.raw"));
+    await studio?.catch(() => {}); studio = null; // an earlier try may still be using the files
     job.step = "photo"; await preparePhoto(at("photo.raw"), at("photo.jpg"));
     job.step = "video"; const pics = await stills(at("video.raw"), dir, info);
     if (!pics.length) throw new UserError("We couldn't read that video. Record it again and add the new one.");
-    job.step = "words"; const seen = await understand(at("photo.jpg"), pics, info.duration, "en", Date.now() % 997);
+    job.step = "words"; const [seen, said] = await Promise.all([study(at("photo.jpg"), pics, info.duration, Date.now() % 997), findSpeech(at("video.raw"), dir)]);
     if (!seen.allowed) { job.state = "refused"; job.error = refusal(seen.reason); return; }
-    ai = seen; job.state = "prompt";
+    ai = seen; speech = said; job.state = "prompt";
+    // The slow work starts while the owner reads the prompt. One after the other, because the cut-out needs most of the memory.
+    const v = info; studio = productShot(at("photo.jpg"), dir).then(async (shot) => { await refineVideo(at("video.raw"), v, dir, at("refined.mp4")); return shot; });
+    studio.catch((e) => console.error("[box] studio:", e));
   } catch (e) { fail(e); }
 }
 
@@ -50,11 +66,12 @@ function read(b: any) {
 
 async function make(w: ReturnType<typeof read>) {
   try {
-    const n = job.made++;
-    await render(at("work"), {
-      ...w, photo: at("photo.jpg"), video: at("video.raw"), info: info!, moments: ai!.moments, music: TRACKS[w.style][n % TRACKS[w.style].length], palette: n % 2,
-      price: "", offer: "", shop: "", area: "", phone: "", focus: ai!.focus,
-    }, at("reel.mp4"), at("cover.jpg"), (p) => { job.progress = Math.max(job.progress, p); });
+    const n = job.made++, begun = Date.now(), late = () => { job.progress = Math.max(job.progress, Math.min(28, Math.round((Date.now() - begun) / 1400))); };
+    job.step = "studio"; const tick = setInterval(late, 1000); let shot: Product;
+    try { shot = await studio!; } finally { clearInterval(tick); }
+    job.step = "reel"; const from = job.progress;
+    await makeReel(at("work"), { ...w, shot, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], video: at("video.raw"), refined: at("refined.mp4"), shape: shapeOf(info!),
+      plan: planReel(info!.duration, speech, ai!.moments) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
     reel = { ...w, version: job.made, caption: [w.headline, w.product, w.closing].join("\n") };
     job.state = "ready";
   } catch (e) { fail(e); }
@@ -82,8 +99,8 @@ createServer(async (req, res) => {
   if (key !== KEY) return send(res, 404, { error: "Not found" });
   try {
     if (req.method === "GET" && what === "status") return send(res, 200, {
-      state: job.state, step: job.step, progress: job.progress, error: job.error, reel: job.state === "ready" ? reel : null,
-      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments },
+      state: job.state, step: job.step, progress: job.progress, error: job.error, fault: job.fault, reel: job.state === "ready" ? reel : null,
+      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, seconds: Math.round(planReel(info!.duration, speech, ai.moments).total) },
     });
     if (req.method === "GET" && what === "reel.mp4" && job.state === "ready") return file(res, "reel.mp4", "video/mp4");
     if (req.method === "GET" && what === "photo.jpg" && ai) return file(res, "photo.jpg", "image/jpeg");
@@ -111,5 +128,4 @@ createServer(async (req, res) => {
   }
 }).listen(config.port, "0.0.0.0", () => console.log("ready"));
 
-// Load the recognition model while the upload is still arriving.
-if (aiName() === "local") load().catch((e) => console.error("[box] model:", e.message));
+startLooker();

@@ -4,7 +4,7 @@ import { readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const key = "test-key-test-key-test-key", port = "8099", at = `http://127.0.0.1:${port}/${key}/`, dir = mkdtempSync(join(tmpdir(), "box-"));
-execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=10", "-c:v", "libx264", "-pix_fmt", "yuv420p", `${dir}/v.mp4`]);
+execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=30:d=10", "-i", "scripts/test-voice.m4a", "-c:a", "aac", "-c:v", "libx264", "-pix_fmt", "yuv420p", `${dir}/v.mp4`]);
 execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc2=s=900x1200:d=1", "-frames:v", "1", `${dir}/p.jpg`]);
 const p = spawn(process.execPath, ["src/box.ts"], { stdio: "inherit", env: { ...process.env, BOX_KEY: key, PORT: port } });
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -16,6 +16,7 @@ try {
   await post("look", {});
   for (const end = Date.now() + 6 * 60_000; Date.now() < end; await wait(1000)) {
     const s = await (await fetch(`${at}status`)).json();
+    if (s.state === "prompt" && !s.prompt.voice) throw new Error("The voice in the test video was not heard");
     if (s.state === "prompt") await post("make", { lang: "te", product: "Test product", headline: s.prompt.words.te.headlines[0], closing: s.prompt.closings.te[s.prompt.style][0] });
     if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000; break; }
     if (s.state === "failed" || s.state === "refused") throw new Error(s.error);

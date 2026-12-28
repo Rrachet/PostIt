@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en" data-composition-variables='[
+  {"id":"look","type":"string","label":"Template4U look","default":"play"},
+  {"id":"flip","type":"number","label":"Colour set","default":0},
+  {"id":"lang","type":"string","label":"Language","default":"en"},
+  {"id":"headline","type":"string","label":"Opening line","default":"In the shop now"},
+  {"id":"product","type":"string","label":"Product","default":"Product"},
+  {"id":"closing","type":"string","label":"Last line","default":"Order today"},
+  {"id":"kind","type":"string","label":"How the product was cut out","default":"free"},
+  {"id":"plan","type":"string","label":"Timing, as JSON","default":"{}"}
+]'>
+<head>
+<meta charset="utf-8">
+<title>PostIt reel</title>
+<style>/*FONTS*/</style>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+  #root { position: relative; width: 1080px; height: 1920px; overflow: hidden; font-family: var(--type), "Indic", sans-serif; font-weight: var(--weight); line-height: var(--lh); --lh: 1; }
+  .scene, .back { position: absolute; inset: 0; overflow: hidden; } .scene { color: var(--ink); } .back { background: var(--bg); }
+  .fit { position: absolute; left: 80px; width: 920px; display: flex; } .fit > span { display: block; width: 100%; transform-origin: 0 50%; }
+
+  /* The product. It either stands on the scene or, when the photo cut it off, looks out of a window. */
+  .item { position: absolute; left: 90px; width: 900px; } .item .pose { position: absolute; inset: 0; } .item img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .item .shade { inset: auto; object-fit: fill; } .k-frame .shade, .k-photo .shade { display: none; } .k-stand .item img { object-position: 50% 100%; }
+  .k-frame .item .pose, .k-photo .item .pose { overflow: hidden; border-radius: var(--round); background: var(--shape2); } .k-frame .item img, .k-photo .item img { object-fit: cover; }
+  .item .shine { position: absolute; inset: 0; -webkit-mask: url(media/product.png) center / contain no-repeat; mask: url(media/product.png) center / contain no-repeat; } .k-stand .item .shine { -webkit-mask-position: 50% 100%; mask-position: 50% 100%; }
+  .k-frame .item .shine, .k-photo .item .shine { -webkit-mask-size: cover; mask-size: cover; } .shine .shimmer-sweep-target { position: absolute; inset: 0; display: block; }
+  #hookText { top: 230px; height: 500px; align-items: flex-end; } #hook .item { top: 780px; height: 860px; }
+  #showText { top: 200px; height: 320px; align-items: flex-end; } #show .item { top: 660px; height: 1010px; left: 40px; width: 1000px; }
+  #outText { top: 240px; height: 560px; align-items: center; } #outName { top: 815px; height: 110px; align-items: flex-start; } #out .item { top: 960px; height: 720px; }
+  .k-stand #hook .item { height: 1140px; } .k-stand #show .item { height: 1260px; } .k-stand #out .item { height: 960px; }
+  .k-frame #show .item, .k-photo #show .item { left: 90px; width: 900px; height: 1000px; }
+
+  /* The video. */
+  .take { position: absolute; object-fit: cover; } #frame { position: absolute; } #name { position: absolute; display: flex; align-items: center; min-height: 120px; padding: 10px 44px; font-size: 64px; line-height: 1.25; white-space: nowrap; background: var(--tag); color: var(--tagInk); }
+  .v-full .take { inset: 0; width: 1080px; height: 1920px; } .v-full #frame { display: none; } .v-full #name { left: 70px; top: 1400px; }
+  .v-tall .take { left: 60px; top: 250px; width: 960px; height: 1280px; border-radius: var(--round); } .v-tall #frame { left: 60px; top: 250px; width: 960px; height: 1280px; } .v-tall #name { left: 100px; top: 1470px; }
+  .v-square .take { left: 60px; top: 390px; width: 960px; height: 960px; border-radius: var(--round); } .v-square #frame { left: 60px; top: 390px; width: 960px; height: 960px; } .v-square #name { left: 100px; top: 1290px; }
+
+  /* The paper grain lies on the paper, not on the owner's video. */
+  #grain-overlay { z-index: 50 !important; } .take { z-index: 55; } #name { z-index: 56; }
+  .deco { position: absolute; } .wipe { position: absolute; z-index: 60; } #grid-pixelate-overlay { z-index: 60 !important; }
+
+  /* Play Mode: stickers, blobs and bounce */
+  .l-play { --type: "Baloo 2"; --weight: 800; --round: 46px; } .l-play #frame { background: var(--shape); border-radius: 60px; scale: 1.05; rotate: -2.2deg; } .l-play .take { border: 14px solid #fff; } .l-play #name { border-radius: 40px; border: 10px solid #fff; rotate: -3deg; box-shadow: 0 14px 0 rgba(0,0,0,.14); }
+  .l-play .blob { border-radius: 40% 60% 70% 30% / 40% 50% 60% 50%; } .l-play.v-full .take { border: 0; }
+  /* Warm Grain: paper, earth colours, slow drift */
+  .l-warm { --type: "Rozha One"; --weight: 400; --round: 34px; } .l-warm #name { border-radius: 70px; } .l-warm .disc { border-radius: 50%; } .l-warm #frame { box-shadow: 0 24px 60px rgba(60,40,10,.22); border-radius: 34px; }
+  /* Swiss Grid: ruled paper, navy and gold, hard shadows */
+  .l-swiss { --type: "Mukta"; --weight: 800; --round: 0px; } .l-swiss #frame { box-shadow: 26px 26px 0 var(--shape2); } .l-swiss #name { border-left: 16px solid var(--shape); box-shadow: 14px 14px 0 rgba(10,30,61,.18); } .l-swiss .rules { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  /* Vignelli: black, white and one red, moved by curtains */
+  .l-vignelli { --type: "Khand"; --weight: 700; --round: 0px; } .l-vignelli #name { border-left: 20px solid #c00; } .l-vignelli:not(.t-te) .fit { text-transform: uppercase; } .l-vignelli { --lh: .92; }
+</style>
+<script src="gsap.min.js"></script>
+</head>
+<body>
+<div id="root" data-composition-id="main" data-start="0" data-duration="/*TOTAL*/16" data-width="1080" data-height="1920" data-fps="30">
+  <div class="back" id="back"></div>
+<!--CLIPS-->
+  <div id="hook" class="scene clip" data-start="0" data-duration="/*HOOK*/2" data-track-index="1"><div class="back"></div><div class="item"><div class="pose"><img class="shade" src="media/shadow.png" alt=""><img src="media/product.png" alt=""><div class="shine"><div class="shimmer-sweep-target"></div></div></div></div><div class="fit" id="hookText" data-max="250" data-min="64"><span></span></div></div>
+<!--SHOW-->
+  <div id="out" class="scene clip" data-start="/*OUT*/12" data-duration="/*OUTD*/3" data-track-index="1"><div class="back"></div><div class="item"><div class="pose"><img class="shade" src="media/shadow.png" alt=""><img src="media/product.png" alt=""><div class="shine"><div class="shimmer-sweep-target"></div></div></div></div><div class="fit" id="outText" data-max="230" data-min="60"><span></span></div><div class="fit" id="outName" data-max="76" data-min="40"><span></span></div></div>
+<!--COMPONENTS-->
+  <audio id="sound" src="media/sound.m4a" data-start="0" data-duration="/*TOTAL*/16" data-track-index="9" data-volume="1"></audio>
+</div>
+<script>
+(function () {
+  const v = window.__hyperframes.getVariables(), plan = JSON.parse(v.plan), $ = (id) => document.getElementById(id), root = $("root"), all = (q) => [...document.querySelectorAll(q)];
+  // Colours come from the Template4U examples of the same name. Each scene: background, text, shape, second shape.
+  const LOOKS = {
+    play: [{ hook: ["#ff2d8a", "#fff", "#ffe500", "#7fff00"], body: ["#fff", "#0057ff", "#0057ff", "#ffe500"], show: ["#0057ff", "#fff", "#ff2d8a", "#ffe500"], out: ["#ffe500", "#0057ff", "#fff", "#ff2d8a"], tag: ["#ff2d8a", "#fff"] },
+           { hook: ["#0057ff", "#fff", "#ff2d8a", "#ffe500"], body: ["#ffe500", "#0057ff", "#ff2d8a", "#0057ff"], show: ["#ff2d8a", "#fff", "#ffe500", "#0057ff"], out: ["#0057ff", "#fff", "#ffe500", "#ff2d8a"], tag: ["#0057ff", "#fff"] }],
+    warm: [{ hook: ["#f5f0e0", "#3b5e3a", "#cc8832", "#e8dcbd"], body: ["#f5f0e0", "#3b5e3a", "#c45d3e", "#cc8832"], show: ["#3b5e3a", "#f5f0e0", "#cc8832", "#4d744b"], out: ["#c45d3e", "#fdf6e6", "#e08a5f", "#d97a55"], tag: ["#3b5e3a", "#f5f0e0"] },
+           { hook: ["#3b5e3a", "#f5f0e0", "#cc8832", "#4d744b"], body: ["#f5f0e0", "#3b5e3a", "#c45d3e", "#cc8832"], show: ["#c45d3e", "#fdf6e6", "#e08a5f", "#d97a55"], out: ["#f5f0e0", "#3b5e3a", "#cc8832", "#e8dcbd"], tag: ["#c45d3e", "#fdf6e6"] }],
+    swiss: [{ hook: ["#f2f2f2", "#0a1e3d", "#d4a017", "#dfe3ea"], body: ["#f2f2f2", "#0a1e3d", "#d4a017", "#0a1e3d"], show: ["#0a1e3d", "#fff", "#d4a017", "#17335f"], out: ["#d4a017", "#0a1e3d", "#0a1e3d", "#e6b93a"], tag: ["#f2f2f2", "#0a1e3d"] },
+            { hook: ["#0a1e3d", "#fff", "#d4a017", "#17335f"], body: ["#f2f2f2", "#0a1e3d", "#d4a017", "#d4a017"], show: ["#d4a017", "#0a1e3d", "#0a1e3d", "#e6b93a"], out: ["#f2f2f2", "#0a1e3d", "#d4a017", "#dfe3ea"], tag: ["#0a1e3d", "#fff"] }],
+    vignelli: [{ hook: ["#fff", "#000", "#c00", "#eee"], body: ["#fff", "#000", "#c00", "#1a1a1a"], show: ["#1a1a1a", "#fff", "#c00", "#333"], out: ["#c00", "#fff", "#1a1a1a", "#a00"], tag: ["#fff", "#000"] },
+               { hook: ["#1a1a1a", "#fff", "#c00", "#333"], body: ["#1a1a1a", "#fff", "#c00", "#c00"], show: ["#c00", "#fff", "#1a1a1a", "#a00"], out: ["#fff", "#000", "#c00", "#eee"], tag: ["#c00", "#fff"] }],
+  };
+  const look = LOOKS[v.look] ? v.look : "swiss", c = LOOKS[look][Number(v.flip) % 2 || 0];
+  root.classList.add("l-" + look, "k-" + v.kind, "v-" + plan.shape, "t-" + v.lang); document.documentElement.lang = v.lang;
+  if (v.lang === "te") { root.style.setProperty("--type", "Anek Telugu"); root.style.setProperty("--weight", 800); root.style.setProperty("--lh", 1.2); } if (v.lang === "hi") root.style.setProperty("--lh", 1.2);
+  const dye = (el, s) => ["--bg", "--ink", "--shape", "--shape2"].forEach((k, i) => el.style.setProperty(k, s[i]));
+  dye(root, c.body); for (const s of ["hook", "show", "out"]) if ($(s)) dye($(s), c[s]); root.style.setProperty("--tag", c.tag[0]); root.style.setProperty("--tagInk", c.tag[1]);
+
+  // Owner text goes in as plain text, never as HTML.
+  const put = (q, t) => { const e = document.querySelector(q); if (e) e.textContent = String(t ?? ""); };
+  put("#hookText span", v.headline); put("#showText span", v.product); put("#name", v.product); put("#outText span", v.closing); put("#outName span", v.product);
+
+ // The ready-made shadow goes exactly under the product, a little lower.
+  all(".pose").forEach((e) => { const W = e.offsetWidth, H = e.offsetHeight, w = Math.min(W, H * plan.ratio), h = w / plan.ratio, p = Math.max(w, h) * 20 / 350, s = e.querySelector(".shade").style;
+    s.left = (W - w) / 2 - p + "px"; s.top = (v.kind === "stand" ? H - h : (H - h) / 2) - p + 34 + "px"; s.width = w + 2 * p + "px"; s.height = h + 2 * p + "px"; });
+
+  // Shapes behind the product, one set per look.
+  const deco = (scene, cls, css) => { const host = $(scene); if (!host) return; const e = document.createElement(css.src ? "img" : "div"); if (css.src) { e.src = css.src; delete css.src; } e.className = "deco " + cls; Object.assign(e.style, css); host.insertBefore(e, host.querySelector(".item") ?? null); };
+  const px = (l, t, w, h, bg) => ({ left: l + "px", top: t + "px", width: w + "px", height: h + "px", background: `var(--${bg})` });
+  const free = v.kind === "free" || v.kind === "stand";
+  for (const [s, y] of [["hook", 1210], ["show", 1140], ["out", 1330]]) {
+    if (look === "play") { if (free) deco(s, "blob big", px(130, y - 410, 820, 820, "shape")); deco(s, "blob bit", px(860, y - 480, 150, 150, "shape2")); deco(s, "blob bit", px(50, y + 300, 110, 110, "shape2")); }
+    if (look === "warm") { if (free) deco(s, "disc big", px(110, y - 430, 860, 860, "shape")); deco(s, "disc bit", px(-190, y + 260, 460, 460, "shape2")); }
+    if (look === "swiss") { if (c[s][0] === "#f2f2f2") deco(s, "rules", { src: "swiss-grid.svg" }); if (free) deco(s, "big", px(200, y - 380, 680, 760, "shape2")); deco(s, "bit", px(80, s === "hook" ? 745 : s === "show" ? 575 : 935, 260, 14, "shape")); }
+    if (look === "vignelli") { deco(s, "big", px(900, 0, 180, 1920, "shape")); }
+  }
+  if (look === "swiss") { const g = new Image(); g.src = "swiss-grid.svg"; g.className = "rules"; $("back").append(g); }
+  if (look === "play") { deco("back", "blob bit", px(800, 90, 260, 260, "shape2")); deco("back", "blob bit", px(-80, 1560, 300, 300, "shape2")); }
+  if (look === "warm") deco("back", "disc bit", px(640, 1330, 640, 640, "shape2"));
+  if (look === "vignelli") deco("back", "bit", px(900, 0, 180, 1920, "shape"));
+
+  // Largest size at which the text fits its box without splitting a word.
+  function fit(box) {
+    const s = box.firstElementChild; if (!s.textContent) return; let lo = +box.dataset.min, hi = +box.dataset.max; s.style.overflowWrap = "normal";
+    const ok = (n) => { box.style.fontSize = n + "px"; return s.scrollHeight <= box.clientHeight && s.scrollWidth <= box.clientWidth; };
+    if (!ok(lo)) { s.style.overflowWrap = "anywhere"; box.style.fontSize = lo + "px"; return; }
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; ok(m) ? (lo = m) : (hi = m); } box.style.fontSize = lo + "px";
+  }
+  const fitAll = () => { if (look === "vignelli") all(".fit").forEach((f) => (f.style.width = "780px")); all(".fit").forEach(fit); let n = 64; const t = $("name"); t.style.fontSize = n + "px"; while (t.offsetWidth > 860 && n > 30) t.style.fontSize = --n + "px"; };
+  fitAll(); document.fonts.ready.then(fitAll);
+
+  const tl = gsap.timeline({ paused: true }), slow = look === "warm", d = slow ? 0.9 : 0.5, pop = { play: "back.out(1.9)", warm: "power2.out", swiss: "expo.out", vignelli: "expo.out" }[look];
+  const T = { hook: [0, plan.hook], show: plan.show && [plan.show.t, plan.show.d], out: [plan.out, plan.total - plan.out] };
+  for (const [s, when] of Object.entries(T)) {
+    if (!when) continue; const [t, len] = when, q = "#" + s + " ", first = s === "hook", e = t + (first ? 0 : 0.12);
+    // The opening line can be read from the first frame, which many apps use as the cover.
+    if (look === "play") { tl.fromTo(q + ".fit span", { scale: first ? 0.94 : 0.6, rotation: 0 }, { scale: 1, rotation: -2, duration: d, ease: pop }, e); tl.fromTo(q + ".pose", { scale: first ? 0.86 : 0.5, rotation: s === "show" ? 18 : first ? -6 : -14 }, { scale: 1, rotation: 0, duration: 0.7, ease: "elastic.out(1, 0.6)" }, e); }
+    else if (look === "warm") { tl.fromTo(q + ".fit span", { y: first ? 16 : 60, opacity: first ? 1 : 0 }, { y: 0, opacity: 1, duration: d, ease: pop }, e); tl.fromTo(q + ".pose", { y: first ? 30 : 90, scale: first ? 0.96 : 0.92 }, { y: 0, scale: 1, duration: 1.1, ease: pop }, e); }
+    else if (look === "swiss") { tl.fromTo(q + ".fit span", { x: first ? -30 : -260, opacity: first ? 1 : 0 }, { x: 0, opacity: 1, duration: d, ease: pop }, e); tl.fromTo(q + ".pose", { x: first ? 60 : 420 }, { x: 0, duration: 0.7, ease: pop }, e); tl.fromTo(q + ".bit", { scaleX: 0, transformOrigin: "0 50%" }, { scaleX: 1, duration: 0.5, ease: pop }, e + 0.1); }
+    else { tl.fromTo(q + ".fit span", { y: first ? 40 : 220, opacity: first ? 1 : 0 }, { y: 0, opacity: 1, duration: d, ease: pop }, e); tl.fromTo(q + ".pose", { y: first ? 60 : 300 }, { y: 0, duration: 0.7, ease: pop }, e); }
+    if (document.querySelector(q + ".big") && look !== "vignelli") tl.fromTo(q + ".big", { scale: first ? 0.94 : 0.7 }, { scale: 1, duration: slow ? 1.2 : 0.6, ease: pop }, e);
+    // The product keeps moving after it lands, and a light passes over it.
+    tl.fromTo(q + ".item", { scale: s === "show" ? 1.06 : 1, y: 0, rotation: 0 }, { scale: s === "show" ? 1.16 : 1.05, y: v.kind === "free" ? -18 : 0, rotation: v.kind === "free" && look !== "swiss" ? (s === "show" ? -3 : 2) : 0, duration: len, ease: "none" }, t);
+    tl.fromTo(q + ".shimmer-sweep-target", { "--shimmer-pos": "-20%" }, { "--shimmer-pos": "120%", duration: 1, ease: "power2.inOut" }, t + 0.75);
+  }
+  tl.fromTo("#outText span", { scale: 1 }, { scale: 1.035, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, plan.out + 1.5);
+  plan.clips.forEach((k, i) => { tl.fromTo("#take" + i, { scale: i ? 1.06 : 1 }, { scale: 1, duration: 0.45, ease: "power2.out" }, k.t); });
+  tl.fromTo("#name", { x: -900 }, { x: 0, duration: 0.6, ease: slow ? "power2.out" : "expo.out" }, plan.hook + 0.35);
+  tl.set("#name", { autoAlpha: 0 }, 0); tl.set("#name", { autoAlpha: 1 }, plan.hook + 0.05); if (plan.show) { tl.set("#name", { autoAlpha: 0 }, plan.show.t); tl.set("#name", { autoAlpha: 1 }, plan.show.t + plan.show.d); } tl.set("#name", { autoAlpha: 0 }, plan.out);
+  all("#back .bit").forEach((b, i) => { if (look !== "vignelli") tl.fromTo(b, { y: 0, rotation: 0 }, { y: i % 2 ? 50 : -50, rotation: 25, duration: plan.total, ease: "none" }, 0); });
+
+  // Scene changes.
+  const cuts = [plan.hook, ...(plan.show ? [plan.show.t, plan.show.t + plan.show.d] : []), plan.out];
+  const strip = (color, css) => { const e = document.createElement("div"); e.className = "wipe"; Object.assign(e.style, { background: color, ...css }); root.append(e); return e; };
+  if (look === "swiss") { const cells = ".grid-cell"; for (const t of cuts) { tl.fromTo(cells, { scale: 0 }, { scale: 1.02, duration: 0.14, stagger: { amount: 0.12, from: "start" }, ease: "power2.in", immediateRender: false }, t - 0.26); tl.to(cells, { scale: 0, duration: 0.2, stagger: { amount: 0.2, from: "end" }, ease: "power2.out" }, t + 0.02); } }
+  else if (look === "vignelli") cuts.forEach((t, i) => { const e = strip(i % 2 ? "#1a1a1a" : "#c00", { inset: "0", transform: "translateX(-101%)" }); tl.fromTo(e, { xPercent: -101, x: 0 }, { xPercent: 0, duration: 0.2, ease: "power2.inOut" }, t - 0.2); tl.to(e, { xPercent: 101, duration: 0.35, ease: "power2.inOut" }, t + 0.03); });
+  else cuts.forEach((t, i) => { const C = look === "play" ? ["#ffe500", "#ff2d8a", "#0057ff"] : ["#cc8832", "#c45d3e", "#3b5e3a"], n = 2300, e = strip(C[i % 3], { left: (1080 - n) / 2 + "px", top: (1920 - n) / 2 + "px", width: n + "px", height: n + "px", borderRadius: "50%" }); tl.fromTo(e, { scale: 0, y: 900 }, { scale: 1, y: 0, duration: 0.22, ease: "power2.in" }, t - 0.22); tl.to(e, { scale: 0, y: -900, duration: 0.34, ease: "power2.out" }, t + 0.03); });
+
+  window.__timelines = window.__timelines || {}; window.__timelines["main"] = tl;
+})();
+</script>
+</body>
+</html>

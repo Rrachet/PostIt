@@ -50,9 +50,10 @@ function write() {
     s.addEventListener("focus", () => { held = SCENE[key]; preview(); }); s.addEventListener("blur", () => { held = null; preview(); });
     return s;
   };
-  for (const part of t.prompt.split(/(\{\w+\})/)) {
+  for (const part of (plan.voice ? t.promptVoice : t.prompt).split(/(\{\w+\})/)) {
     if (part === "{product}") out.append(field("product"));
     else if (part === "{closing}") out.append(field("closing"));
+    else if (part === "{seconds}") out.append(String(plan.seconds));
     else if (part === "{times}") { const s = document.createElement("span"); s.className = "times"; s.textContent = plan.moments.map(clock).join(", "); out.append(s); }
     else if (part === "{style}") {
       const b = document.createElement("button"); b.className = "style"; b.title = t.styleLabel; b.textContent = t.styles[style]; b.setAttribute("aria-label", `${t.styles[style]}. ${t.styleLabel}`);
@@ -129,6 +130,8 @@ addEventListener("drop", (e) => { e.preventDefault(); if (step() !== "add") retu
 
 /* ---- the machine ---- */
 const alive = () => box && Date.now() - box.at < LIFE;
+/** Tells us which step failed, so it can be fixed. Never sends the photo, video or words. */
+const report = (e) => { if (box) navigator.sendBeacon("/api/stop", `${box.name} ${step()}-${e.fault || e.code || "page"}`); };
 function drop() { if (box) navigator.sendBeacon("/api/stop", box.name); box = plan = words = result = null; store.set("job", null); }
 const code = (s, m) => s === 429 ? (/tomorrow/.test(m) ? "limit" : "busy") : /month's/.test(m) ? "month" : /enough changes/.test(m) ? "many" : /Type the product/.test(m) ? "needName" : /photo/i.test(m) && !/video/i.test(m) ? "photo" : /video/i.test(m) && !/photo/i.test(m) ? "video" : "other";
 async function call(url, options) {
@@ -153,8 +156,8 @@ async function follow() {
     let s; try { const r = await fetch(`${box.url}status`); if (!r.ok) throw 0; s = await r.json(); lost = 0; } catch { if (!alive()) { drop(); throw new Oops("expired"); } if (++lost === 5) work("offline", "offlineNote"); continue; }
     if (s.state === "looking") work({ photo: "seePhoto", video: "seeVideo", words: "seeWords" }[s.step] ?? "seePhoto", "lookNote");
     else if (s.state === "making") work("making", "makeNote", Math.max(1, s.progress));
-    else if (s.state === "refused") { drop(); throw new Oops("refused", s.error); }
-    else if (s.state === "failed") throw new Oops(code(0, s.error), s.error);
+    else if (s.state === "refused") { const e = new Oops("refused", s.error); report(e); drop(); throw e; }
+    else if (s.state === "failed") throw Object.assign(new Oops(code(0, s.error), s.error), { fault: s.fault });
     else return s;
   }
 }
@@ -165,7 +168,7 @@ function learn(s) {
 async function begin() {
   say(null); go("look");
   try { learn(await study()); keep(); status = null; write(); scene = 0; go("prompt"); }
-  catch (e) { const k = e.code; drop(); go("add"); if (k === "refused" || k === "photo") clear("photo"); if (k === "video") clear("video"); say(e instanceof Oops ? e : new Oops("other")); }
+  catch (e) { const k = e.code; report(e); drop(); go("add"); if (k === "refused" || k === "photo") clear("photo"); if (k === "video") clear("video"); say(e instanceof Oops ? e : new Oops("other")); }
 }
 async function finish(s) {
   result = s.reel; work("fetching", "makeNote", 100);
@@ -181,7 +184,7 @@ $("generate").addEventListener("click", async () => {
       if (!files.photo || !files.video) { drop(); throw new Oops("expired"); }
       const [saved, look] = [words, style]; await study(); words = saved; style = look; plan ??= {}; }
     const was = plan; await call(`${box.url}make`, { method: "POST", body: JSON.stringify(w) }); plan = was; keep(); await finish(await follow());
-  } catch (e) { const back = plan && words && box; go(back ? "prompt" : "add"); if (!back) for (const k of ["photo", "video"]) if (!files[k]) clear(k); say(e instanceof Oops ? e : new Oops("other")); }
+  } catch (e) { report(e); const back = plan && words && box; go(back ? "prompt" : "add"); if (!back) for (const k of ["photo", "video"]) if (!files[k]) clear(k); say(e instanceof Oops ? e : new Oops("other")); }
 });
 $("retry").addEventListener("click", () => begin());
 $("back").addEventListener("click", () => { $("reel").hidden = true; write(); go("prompt"); });
