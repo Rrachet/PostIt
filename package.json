@@ -14,7 +14,8 @@
     "admin": "node --disable-warning=ExperimentalWarning src/admin.ts",
     "test": "node --disable-warning=ExperimentalWarning --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
-    "music": "node scripts/make-music.mjs"
+    "music": "node scripts/make-music.mjs",
+    "sounds": "node scripts/make-sounds.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -22,6 +23,7 @@
     "@huggingface/transformers": "^4.3.2",
     "hono": "^5.0.6",
     "hyperframes": "^0.10.74",
+    "onnxruntime-node": "1.30.0",
     "sharp": "^0.35.6",
     "sherpa-onnx-node": "^2.0.4",
     "zod": "^4.6.7"

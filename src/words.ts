@@ -87,7 +87,7 @@ const MADE = set("cotton silk leather wooden wood brass copper ghee कॉटन
 const OFFER = set("off discount offer sale छूट डिस्काउंट ऑफ़ ऑफर ऑफ़र सेल తగ్గింపు డిస్కౌంట్ ఆఫ్ ఆఫర్"), SURE = set("warranty guarantee गारंटी वारंटी గ్యారంటీ గ్యారెంటీ వారంటీ");
 const NOT = set("no not without never don't isn't नहीं ना मत बिना  లేదు కాదు లేకుండా లేవు");
 const EACH = set("kilo kg piece plate metre meter dozen litre set pair box packet किलो पीस प्लेट मीटर दर्जन लीटर सेट जोड़ी డజను కిలో");
-const DULL = set("a an the and or of to for in on at with from by is are was it its this that these those our your my we you i has have have come here only just also very today है हैं और या का की के को में से पर भी ही यह ये वो हमारा हमारी हमारे आपका आपके आपकी तो जो आज सिर्फ़ सिर्फ केवल देखिए ఉంది ఉన్నాయి ఇది ఇవి మా మీ మరియు కూడా కేవలం ఈరోజు ఈ ఆ చూడండి ఉంటుంది");
+const DULL = set("a an the and or of to for in on at with from by is are was it its this that these those our your my we you i has have have come here only just also very today है हैं और या का की के को में से पर भी ही यह ये वो हमारा हमारी हमारे आपका आपके आपकी तो जो आज सिर्फ़ सिर्फ केवल देखिए ఉంది ఉన్నాయి ఇది ఇవి మా మీ మరియు కూడా కేవలం ఈరోజు ఈ ఆ చూడండి ఉంటుంది so but then because they them their there all every please see look get buy call visit तो इसलिए क्योंकि लेकिन मगर वे उन इन सब सभी जो कि ఇవి అవి కాబట్టి అన్నీ అందరూ మీరు");
 
 /** The things a customer wants to know, in the owner's own words: price, offer, delivery, what it's made of. */
 export function facts(words: Word[]): Fact[] {

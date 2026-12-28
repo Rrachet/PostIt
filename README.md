@@ -8,7 +8,11 @@ One page. The owner adds a photo and a video. `src/box.ts` studies them and writ
 
 To deploy, import this repository in Vercel and press Deploy. Change no settings: `vercel.json` has them. Each deployment sets up one machine, makes a test reel on it and saves a copy that every submission starts from (`api/_prepare.js`). If the test reel fails, the deployment fails and the live site stays as it was.
 
-Limits: 5 reels a day per phone, 20 per internet address (`api/start.js`), plus the Sandbox allowance of the Vercel plan. One reel uses about 90 seconds of computing time.
+Limits: 5 reels a day per phone, 20 per internet address (`api/start.js`), plus the Sandbox allowance of the Vercel plan. One reel takes three to four minutes on a 4-processor machine.
+
+### How a reel is edited
+
+`template/looks.json` holds four saved edits: Spotlight, Kinetic, Studio and Sticker. Each one says which scenes, zooms, transitions and sounds it uses, and `template/reel.html` draws them. The kind of product picks the edit (`src/reel.ts`). `src/plan.ts` fits it to the video: the product and the words appear as they are said, and the strongest fact, such as a price, gets a scene of its own. The voice is cleaned (`src/voice.ts`), the picture is steadied and graded (`src/studio.ts`), and the speaker is cut out so that words can stand behind them (`src/person.ts`).
 
 The rest of this file is about the full app with logins and saved reels, which runs on one computer or server.
 

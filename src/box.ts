@@ -9,8 +9,9 @@ import { config } from "./config.ts";
 import { preparePhoto, probeVideo, stills, UserError, type VideoInfo } from "./media.ts";
 import type { Understanding } from "./understand.ts";
 import { STYLES, TRACKS, type Style } from "./render.ts";
-import { makeReel } from "./reel.ts";
-import { findSpeech, hearWords, planReel, productShot, refineVideo, shapeOf, type Product, type Speech } from "./studio.ts";
+import { planReel } from "./plan.ts";
+import { LOOK, makeReel } from "./reel.ts";
+import { cleanVoice, findFaces, findSpeech, hearWords, placeFaces, productShot, refineVideo, shapeOf, type Face, type Product, type Shape, type Speech } from "./studio.ts";
 import { CLOSINGS, LANGS, type Lang } from "./catalogue.ts";
 import { refusal, tidy } from "./text.ts";
 import { retime, spell, type Said } from "./words.ts";
@@ -23,8 +24,9 @@ const at = (f: string) => join(dir, f);
 
 type State = "waiting" | "looking" | "prompt" | "making" | "ready" | "failed" | "refused";
 const job = { state: "waiting" as State, step: "", progress: 0, error: "", fault: "", got: { photo: false, video: false }, looks: 0, made: 0 };
+type Studio = { shot: Product; shape: Shape; faces: Face[]; voice: string | null };
 let info: VideoInfo | null = null, ai: Understanding | null = null, reel: Record<string, unknown> | null = null;
-let speech: Speech = null, said: Said | null = null, studio: Promise<Product> | null = null;
+let speech: Speech = null, said: Said | null = null, studio: Promise<Studio> | null = null;
 
 let looker: ChildProcess | null = null;
 const startLooker = () => { const c = looker = fork(join(import.meta.dirname, "looker.ts"), [], { execArgv: ["--disable-warning=ExperimentalWarning"] }); c.on("error", (e) => console.error("[box] looker:", e.message)); c.once("exit", () => { if (looker === c) looker = null; }); return c; };
@@ -52,7 +54,10 @@ async function look() {
     if (!seen.allowed) { job.state = "refused"; job.error = refusal(seen.reason); return; }
     ai = seen; speech = heard.s; said = heard.words?.lang === "en" ? { lang: "en", words: spell(heard.words.words, seen.words.en.product) } : heard.words; job.state = "prompt";
     // The slow work starts while the owner reads the prompt. One after the other, because the cut-out needs most of the memory.
-    const v = info; studio = productShot(at("photo.jpg"), dir).then(async (shot) => { await refineVideo(at("video.raw"), v, dir, at("refined.mp4")); return shot; });
+    const v = info; studio = (async () => {
+      const shot = await productShot(at("photo.jpg"), dir), voice = speech ? await cleanVoice(at("video.raw"), dir) : null, found = await findFaces(at("video.raw"), dir), shape = shapeOf(v, found);
+      await refineVideo(at("video.raw"), v, dir, at("refined.mp4"), shape); return { shot, voice, shape, faces: placeFaces(found, v, shape) };
+    })();
     studio.catch((e) => console.error("[box] studio:", e));
   } catch (e) { fail(e); }
 }
@@ -69,12 +74,12 @@ function read(b: any) {
 
 async function make({ spoken, ...w }: ReturnType<typeof read>) {
   try {
-    const n = job.made++, begun = Date.now(), late = () => { job.progress = Math.max(job.progress, Math.min(28, Math.round((Date.now() - begun) / 1400))); };
-    job.step = "studio"; const tick = setInterval(late, 1000); let shot: Product;
-    try { shot = await studio!; } finally { clearInterval(tick); }
+    const n = job.made++, begun = Date.now(), late = () => { job.progress = Math.max(job.progress, Math.min(35, Math.round((Date.now() - begun) / 1700))); };
+    job.step = "studio"; const tick = setInterval(late, 1000); let ready: Studio;
+    try { ready = await studio!; } finally { clearInterval(tick); }
     job.step = "reel"; const from = job.progress;
-    await makeReel(at("work"), { ...w, shot, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], video: at("video.raw"), refined: at("refined.mp4"), shape: shapeOf(info!),
-      plan: planReel(info!.duration, speech, ai!.moments, spoken) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
+    await makeReel(at("work"), { ...w, ...ready, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], refined: at("refined.mp4"),
+      plan: planReel(info!.duration, ready.voice ? speech : null, ai!.moments, ready.voice ? spoken : null, LOOK[w.style], w) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
     reel = { ...w, version: job.made, caption: [w.headline, w.product, w.closing].join("\n") };
     job.state = "ready";
   } catch (e) { fail(e); }
@@ -103,7 +108,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && what === "status") return send(res, 200, {
       state: job.state, step: job.step, progress: job.progress, error: job.error, fault: job.fault, reel: job.state === "ready" ? reel : null,
-      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, said: said ? { lang: said.lang, text: said.words.map((x) => x.w).join(" ") } : null, seconds: Math.round(planReel(info!.duration, speech, ai.moments, said).total) },
+      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, said: said ? { lang: said.lang, text: said.words.map((x) => x.w).join(" ") } : null, seconds: Math.round(planReel(info!.duration, speech, ai.moments, said, LOOK[ai.style], { headline: "", product: "" }).total) },
     });
     if (req.method === "GET" && what === "reel.mp4" && job.state === "ready") return file(res, "reel.mp4", "video/mp4");
     if (req.method === "GET" && what === "photo.jpg" && ai) return file(res, "photo.jpg", "image/jpeg");

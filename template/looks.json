@@ -1,0 +1,6 @@
+{
+  "spotlight": { "about": "Someone talking, with huge glowing words behind their head and hard punch-in cuts", "order": ["behind", "beside", "split"], "zooms": [1, 1.26, 1.1, 1.42], "in": "hit", "out": "shutter", "side": "whoosh", "word": "pop", "end": "hit", "hook": "riser" },
+  "kinetic": { "about": "Light small words with one extra-wide key word, whip cuts and a plain cream product scene", "order": ["beside", "split", "behind"], "zooms": [1, 1.16, 1.3, 1.08], "in": "whip", "out": "whip", "side": "air", "word": "tick", "end": "sparkle", "hook": "whip" },
+  "studio": { "about": "The product floats in its own colour with depth, brush-stroke changes and a slanted split screen", "order": ["split", "behind", "beside"], "zooms": [1, 1.12, 1.24, 1.06], "in": "brush", "out": "brush", "side": "air", "word": "sparkle", "end": "brush", "hook": "air" },
+  "sticker": { "about": "The product as a white-edged sticker on sunbursts, torn tags and marker strokes", "order": ["beside", "behind", "split"], "zooms": [1, 1.3, 1.12, 1.22], "in": "rip", "out": "rip", "side": "pop", "word": "pop", "end": "hit", "hook": "shutter" }
+}

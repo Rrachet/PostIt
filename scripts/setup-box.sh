@@ -17,6 +17,8 @@ else
   node scripts/template4u.mjs
   node src/cutout.ts   # downloads the background remover
   node src/transcribe.ts   # downloads the speech recognisers
+  node src/person.ts   # downloads the face finder and the person cut-out
+  node src/voice.ts   # downloads the voice cleaner
   # One real reel, so a machine that can't make them never goes live.
   node scripts/test-box.mjs
   rm -rf "$DATA_DIR/job" "$HOME/.npm" /tmp/postit.tgz
