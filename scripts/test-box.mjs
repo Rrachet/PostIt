@@ -12,9 +12,11 @@ let ok = false;
 try {
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`${at}status`)).ok) break; } catch { /* still starting */ } await wait(500); }
   for (const [k, f] of [["photo", "p.jpg"], ["video", "v.mp4"]]) { const r = await fetch(at + k, { method: "PUT", body: readFileSync(`${dir}/${f}`) }); if (!r.ok) throw new Error(await r.text()); }
-  const r = await fetch(`${at}make`, { method: "POST", body: JSON.stringify({ shop: "Test shop", area: "Test", whatsapp: "9876543210", product: "Test product" }) }); if (!r.ok) throw new Error(await r.text());
+  const post = async (what, body) => { const r = await fetch(at + what, { method: "POST", body: JSON.stringify(body) }); if (!r.ok) throw new Error(await r.text()); };
+  await post("look", {});
   for (const end = Date.now() + 6 * 60_000; Date.now() < end; await wait(1000)) {
     const s = await (await fetch(`${at}status`)).json();
+    if (s.state === "prompt") await post("make", { lang: "te", product: "Test product", headline: s.prompt.words.te.headlines[0], closing: s.prompt.closings.te[s.prompt.style][0] });
     if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000; break; }
     if (s.state === "failed" || s.state === "refused") throw new Error(s.error);
   }

@@ -4,17 +4,20 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import sharp from "sharp";
 import { config } from "./config.ts";
-import { GROUPS } from "./catalogue.ts";
+import { GROUPS, LANGS, type Lang } from "./catalogue.ts";
 import { dot, look } from "./local-ai.ts";
 import type { Style } from "./render.ts";
 
+/** The product and opening lines to choose from, in one language. */
+export type Words = { product: string; headlines: string[] };
 export type Understanding = {
+  words: Record<Lang, Words>;
   allowed: boolean; reason: string | null; product: string; confident: boolean; style: Style; headline: string;
   focus: { x: number; y: number } | null; moments: number[]; caption: string; by: "claude" | "local" | "manual";
 };
 type Still = { t: number; file: string };
-type Lang = "en" | "hi";
 const clip = (s: string, n: number) => [...s.replace(/\s+/g, " ").trim()].slice(0, n).join("").trim();
+const each = <T>(f: (l: Lang) => T) => Object.fromEntries(LANGS.map((l) => [l, f(l)])) as Record<Lang, T>;
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 export function spaced(duration: number, count = 4): number[] {
@@ -32,13 +35,14 @@ export function safeMoments(picks: number[], duration: number): number[] {
 
 /** Owner-facing safety net: the AI must never supply a price, discount, purity, health or ranking claim. */
 export function hasClaim(s: string): boolean {
-  return /[₹$€%]|\d|\b(rs|inr|free|offer|discount|sale|cheap|lowest|best|no\.? ?1|number one|guarantee\w*|pure|genuine|authentic|original|organic|natural|certified|hallmark\w*|carat|karat|healthy|cures?|handmade|handwoven|imported)\b|सबसे|शुद्ध|असली|छूट|मुफ्त|मुफ़्त|सस्त|गारंटी|नंबर/i.test(s);
+  return /[₹$€%]|\d|\b(rs|inr|free|offer|discount|sale|cheap|lowest|best|no\.? ?1|number one|guarantee\w*|pure|genuine|authentic|original|organic|natural|certified|hallmark\w*|carat|karat|healthy|cures?|handmade|handwoven|imported)\b|सबसे|शुद्ध|असली|छूट|मुफ्त|मुफ़्त|सस्त|गारंटी|नंबर|ఉచిత|స్వచ్ఛ|అసలైన|చౌక|తగ్గింపు|ఉత్తమ|గ్యారంటీ|నంబర్/i.test(s);
 }
 
+const Text = z.object({ product_name: z.string(), headlines: z.array(z.string()) });
 const Reply = z.object({
   allowed: z.boolean(), refusal_reason: z.enum(["adult", "weapons", "drugs", "tobacco", "hate", "child_safety", "none"]),
-  product_name: z.string(), confidence: z.enum(["high", "low"]), style: z.enum(["food", "fashion", "home", "services"]),
-  headline: z.string(), photo_focus: z.object({ x: z.number(), y: z.number() }),
+  words: z.object({ en: Text, hi: Text, te: Text }), confidence: z.enum(["high", "low"]), style: z.enum(["food", "fashion", "home", "services"]),
+  photo_focus: z.object({ x: z.number(), y: z.number() }),
   moments: z.array(z.object({ start: z.number(), why: z.string() })), caption: z.string(),
 });
 
@@ -46,9 +50,10 @@ const SYSTEM = `You prepare short vertical marketing reels for small local shops
 
 Return:
 - allowed: false only for sexual content, weapons, illegal drugs, tobacco or vaping, hate, or anything that endangers children. Kitchen knives, tools, medicines on a pharmacy shelf and ordinary people are fine. refusal_reason is "none" when allowed.
+- words: product_name and headlines in each of three languages: en is simple Indian English, hi is everyday Hindi in Devanagari, te is everyday Telugu in Telugu script. Write each one the way a local shopkeeper would say it, not as a translation.
 - product_name: what is being sold, in plain words a customer would use, at most 30 characters. If you can't tell, confidence is "low" and product_name is empty.
 - style: food, fashion (clothes, jewellery, footwear, bags), home (goods, electronics, decor, anything unclear) or services (salon, repair, classes, studio).
-- headline: at most 6 words and 40 characters. It must make someone stop scrolling, be specific to what is visible, and sound like a person rather than an advert.
+- headlines: three different ones, each at most 6 words and 40 characters. Each must make someone stop scrolling, be specific to what is visible, and sound like a person rather than an advert.
 - photo_focus: the centre of the product in the photo, as fractions from the top left.
 - moments: the four best 2 second pieces, as start times. Prefer sharp, close, moving shots of the product; avoid shaky, dark or empty ones. They must not overlap and must end before the video does.
 - caption: one or two friendly sentences for the post, at most 200 characters, no hashtags, links or phone numbers.
@@ -69,17 +74,20 @@ async function withClaude(photo: string, stills: Still[], duration: number, lang
     messages: [{ role: "user", content: [
       { type: "text", text: "Product photo:" }, image(small.toString("base64")),
       ...picked.flatMap((s) => [{ type: "text" as const, text: `Video at ${s.t.toFixed(1)} s:` }, image(readFileSync(s.file).toString("base64"))]),
-      { type: "text", text: `The video is ${duration.toFixed(1)} seconds long. Write product_name, headline and caption in ${lang === "hi" ? "simple everyday Hindi, in Devanagari" : "simple Indian English"}.` },
+      { type: "text", text: `The video is ${duration.toFixed(1)} seconds long. Write caption in ${{ en: "simple Indian English", hi: "simple everyday Hindi, in Devanagari", te: "simple everyday Telugu, in Telugu script" }[lang]}.` },
     ] }],
   });
   if (res.stop_reason === "refusal") return { ...manual(duration), allowed: false, reason: "other", by: "claude" };
   if (res.stop_reason !== "end_turn") throw new Error(`no usable answer: ${res.stop_reason}`);
   const r = Reply.parse(JSON.parse(res.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("")));
   const base = GROUPS[r.style === "food" ? "meals" : r.style === "fashion" ? "clothes" : r.style === "services" ? "repair" : "goods"];
-  const sure = r.confidence === "high" && !hasClaim(r.product_name);
+  const sure = r.confidence === "high" && LANGS.every((l) => !hasClaim(r.words[l].product_name));
+  const words = each((l) => {
+    const good = r.words[l].headlines.map((h) => h.trim()).filter((h) => h && !hasClaim(h) && [...h].length <= 40).slice(0, 3);
+    return { product: sure ? clip(r.words[l].product_name, 30) : "", headlines: good.length ? good : base[l] };
+  });
   return {
-    allowed: r.allowed, reason: r.allowed ? null : r.refusal_reason, product: sure ? clip(r.product_name, 30) : "", confident: sure, style: r.style,
-    headline: r.headline && !hasClaim(r.headline) && [...r.headline].length <= 40 ? r.headline.trim() : base[lang][0],
+    allowed: r.allowed, reason: r.allowed ? null : r.refusal_reason, words, product: words[lang].product, confident: sure, style: r.style, headline: words[lang].headlines[0],
     focus: { x: clamp(r.photo_focus.x), y: clamp(r.photo_focus.y) }, moments: safeMoments(r.moments.map((m) => m.start), duration),
     caption: hasClaim(r.caption) ? "" : clip(r.caption, 200), by: "claude",
   };
@@ -117,15 +125,16 @@ async function withLocal(photo: string, stills: Still[], duration: number, lang:
   const q = await Promise.all(stills.map((s) => quality(s.file))), maxSharp = Math.max(...q.map((x) => x.sharp), 1);
   const scores = r.frames.map((f, i) => dot(f, r.photo) + 0.25 * (q[i].sharp / maxSharp) + 0.2 * q[i].light);
   const use = sureOfGroup || confident ? g : GROUPS.goods;
+  const words = each((l) => ({ product: confident ? top.item[l] : "", headlines: use[l].map((_, i, all) => all[(i + seed) % all.length]) }));
   return {
     allowed: r.blocked.p < 0.6, reason: r.blocked.p < 0.6 ? null : r.blocked.reason,
-    product: confident ? top.item[lang] : "", confident, style: use.style, headline: use[lang][seed % use[lang].length],
+    words, product: words[lang].product, confident, style: use.style, headline: words[lang].headlines[0],
     focus: null, moments: safeMoments(bestMoments(scores, duration), duration), caption: "", by: "local",
   };
 }
 
 export function manual(duration: number): Understanding {
-  return { allowed: true, reason: null, product: "", confident: false, style: "home", headline: "", focus: null, moments: spaced(duration), caption: "", by: "manual" };
+  return { words: each((l) => ({ product: "", headlines: GROUPS.goods[l] })), allowed: true, reason: null, product: "", confident: false, style: "home", headline: "", focus: null, moments: spaced(duration), caption: "", by: "manual" };
 }
 
 const hasClaude = () => !!(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN || process.env.ANTHROPIC_PROFILE);

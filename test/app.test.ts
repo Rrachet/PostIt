@@ -101,8 +101,9 @@ test("the AI's words can't carry prices or claims", () => {
   for (const s of ["Hot jalebi, all evening", "Red saree", "Come for a bite", "आज कुछ मीठा हो जाए"]) assert.ok(!u.hasClaim(s), s);
 });
 test("no built-in headline makes a claim or is too long", async () => {
-  const { GROUPS } = await import("../src/catalogue.ts");
-  for (const g of Object.values(GROUPS)) { for (const h of [...g.en, ...g.hi]) { assert.ok(!u.hasClaim(h), h); assert.ok([...h].length <= 40, h); } for (const [, en, hi] of g.items) assert.ok([...en].length <= 30 && [...hi].length <= 30, en); }
+  const { GROUPS, CLOSINGS } = await import("../src/catalogue.ts");
+  for (const g of Object.values(GROUPS)) { for (const h of [...g.en, ...g.hi, ...g.te]) { assert.ok(!u.hasClaim(h), h); assert.ok([...h].length <= 40, h); } for (const [, en, hi, te] of g.items) for (const s of [en, hi, te]) assert.ok(s && [...s].length <= 30 && !u.hasClaim(s), s); }
+  for (const l of Object.values(CLOSINGS)) for (const s of Object.values(l).flat()) assert.ok(!u.hasClaim(s) && [...s].length <= 60, s);
 });
 test("moments always fit the video", () => {
   assert.deepEqual(u.safeMoments([1, 1.5, 6, 9], 12), u.spaced(12)); assert.deepEqual(u.safeMoments([9, 1, 6, 3.5], 12), [1, 3.5, 6, 9]); assert.deepEqual(u.safeMoments([1, 4, 7, 11.5], 12), u.spaced(12));

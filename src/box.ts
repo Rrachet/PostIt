@@ -1,4 +1,4 @@
-// Runs inside a machine that Vercel starts for one submission. It takes a photo and a video, makes the reel, and is thrown away.
+// Runs inside a machine that Vercel starts for one submission. It studies a photo and a video, offers a prompt, makes the reel, and is thrown away.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { createReadStream, createWriteStream, mkdirSync, rmSync, statSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
@@ -9,7 +9,8 @@ import { load } from "./local-ai.ts";
 import { preparePhoto, probeVideo, stills, UserError, type VideoInfo } from "./media.ts";
 import { aiName, understand, type Understanding } from "./understand.ts";
 import { render, STYLES, TRACKS, type Style } from "./render.ts";
-import { caption, cleanPhone, refusal, showPhone, tidy, tidyPrice } from "./text.ts";
+import { CLOSINGS, LANGS, type Lang } from "./catalogue.ts";
+import { refusal, tidy } from "./text.ts";
 
 const KEY = process.env.BOX_KEY ?? "";
 if (!/^[\w-]{20,}$/.test(KEY)) throw new Error("BOX_KEY is missing");
@@ -17,44 +18,44 @@ const dir = join(config.dataDir, "job");
 rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
 const at = (f: string) => join(dir, f);
 
-type State = "waiting" | "looking" | "asking" | "making" | "ready" | "failed" | "refused";
-const job = { state: "waiting" as State, progress: 0, error: "", got: { photo: false, video: false }, made: 0 };
-let info: VideoInfo | null = null, ai: Understanding | null = null, shown: Record<string, unknown> | null = null;
+type State = "waiting" | "looking" | "prompt" | "making" | "ready" | "failed" | "refused";
+const job = { state: "waiting" as State, step: "", progress: 0, error: "", got: { photo: false, video: false }, looks: 0, made: 0 };
+let info: VideoInfo | null = null, ai: Understanding | null = null, reel: Record<string, unknown> | null = null;
 
 const fail = (e: unknown) => {
   if (!(e instanceof UserError)) console.error("[box]", e);
-  job.state = "failed"; job.error = e instanceof UserError ? e.message : "Something went wrong while making this reel. Try again.";
+  job.state = "failed"; job.error = e instanceof UserError ? e.message : "Something went wrong. Try again.";
 };
 
-/** The words an owner typed. Anything blank is worked out from the photo. */
+/** Studies the photo and video, and works out the prompt in every language. */
+async function look() {
+  try {
+    job.step = "video"; info = await probeVideo(at("video.raw"));
+    job.step = "photo"; await preparePhoto(at("photo.raw"), at("photo.jpg"));
+    job.step = "video"; const pics = await stills(at("video.raw"), dir, info);
+    if (!pics.length) throw new UserError("We couldn't read that video. Record it again and add the new one.");
+    job.step = "words"; const seen = await understand(at("photo.jpg"), pics, info.duration, "en", Date.now() % 997);
+    if (!seen.allowed) { job.state = "refused"; job.error = refusal(seen.reason); return; }
+    ai = seen; job.state = "prompt";
+  } catch (e) { fail(e); }
+}
+
+/** The prompt as the owner left it. */
 function read(b: any) {
-  const shop = { name: tidy(b.shop, 40), area: tidy(b.area, 60), city: "", whatsapp: cleanPhone(String(b.whatsapp ?? "")) ?? "", lang: b.lang === "hi" ? "hi" as const : "en" as const };
-  if (!shop.name) throw new UserError("Add your shop name.");
-  if (!shop.whatsapp) throw new UserError("Enter a 10 digit Indian mobile number for WhatsApp.");
-  return { shop, product: tidy(b.product, 30), headline: tidy(b.headline, 40), price: tidyPrice(b.price), offer: tidy(b.offer, 40), style: STYLES.includes(b.style) ? b.style as Style : null };
+  const lang: Lang = LANGS.includes(b.lang) ? b.lang : "en", style: Style = STYLES.includes(b.style) ? b.style : ai!.style;
+  const product = tidy(b.product, 30) || ai!.words[lang].product;
+  if (!product) throw new UserError("Type the product's name in the prompt.");
+  return { lang, style, product, headline: tidy(b.headline, 40) || ai!.words[lang].headlines[0], closing: tidy(b.closing, 60) || CLOSINGS[lang][style][0] };
 }
 
 async function make(w: ReturnType<typeof read>) {
   try {
-    if (!ai) {
-      job.state = "looking";
-      info = await probeVideo(at("video.raw"));
-      await preparePhoto(at("photo.raw"), at("photo.jpg"));
-      const pics = await stills(at("video.raw"), dir, info);
-      if (!pics.length) throw new UserError("We couldn't read that video. Record it again and add the new one.");
-      ai = await understand(at("photo.jpg"), pics, info.duration, w.shop.lang, Date.now() % 997);
-    }
-    if (!ai.allowed) { job.state = "refused"; job.error = refusal(ai.reason); return; }
-    const product = w.product || ai.product, style = w.style ?? ai.style;
-    if (!product) { job.state = "asking"; return; }
-    const headline = w.headline || ai.headline || product;
-    job.state = "making"; job.progress = 0;
     const n = job.made++;
     await render(at("work"), {
-      photo: at("photo.jpg"), video: at("video.raw"), info: info!, moments: ai.moments, music: TRACKS[style][n % TRACKS[style].length], style, palette: n % 2, lang: w.shop.lang,
-      headline, product, price: w.price, offer: w.offer, shop: w.shop.name, area: w.shop.area, phone: showPhone(w.shop.whatsapp), focus: ai.focus,
+      ...w, photo: at("photo.jpg"), video: at("video.raw"), info: info!, moments: ai!.moments, music: TRACKS[w.style][n % TRACKS[w.style].length], palette: n % 2,
+      price: "", offer: "", shop: "", area: "", phone: "", focus: ai!.focus,
     }, at("reel.mp4"), at("cover.jpg"), (p) => { job.progress = Math.max(job.progress, p); });
-    shown = { product, headline, price: w.price, offer: w.offer, style, version: job.made, caption: caption({ product, headline, price: w.price, offer: w.offer, caption: ai.caption }, w.shop) };
+    reel = { ...w, version: job.made, caption: [w.headline, w.product, w.closing].join("\n") };
     job.state = "ready";
   } catch (e) { fail(e); }
 }
@@ -66,7 +67,7 @@ async function save(req: IncomingMessage, kind: "photo" | "video") {
   let n = 0;
   await pipeline(req, new Transform({ transform(c, _, next) { n += c.length; next(n > max ? big : null, c); } }), createWriteStream(at(`${kind}.raw`)));
   if (!n) throw new UserError(`That ${kind} is empty. Choose it again.`);
-  job.got[kind] = true; ai = null; shown = null;
+  job.got[kind] = true; ai = null; reel = null;
 }
 
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
@@ -80,18 +81,27 @@ createServer(async (req, res) => {
   const [, key, what] = (req.url ?? "").split("?")[0].split("/");
   if (key !== KEY) return send(res, 404, { error: "Not found" });
   try {
-    if (req.method === "GET" && what === "status") return send(res, 200, { state: job.state, progress: job.progress, error: job.error, ...(job.state === "ready" ? shown : {}) });
+    if (req.method === "GET" && what === "status") return send(res, 200, {
+      state: job.state, step: job.step, progress: job.progress, error: job.error, reel: job.state === "ready" ? reel : null,
+      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments },
+    });
     if (req.method === "GET" && what === "reel.mp4" && job.state === "ready") return file(res, "reel.mp4", "video/mp4");
-    if (req.method === "GET" && what === "cover.jpg" && job.state === "ready") return file(res, "cover.jpg", "image/jpeg");
+    if (req.method === "GET" && what === "photo.jpg" && ai) return file(res, "photo.jpg", "image/jpeg");
     if (busy()) return send(res, 409, { error: "Your reel is already being made." });
     if (req.method === "PUT" && (what === "photo" || what === "video")) { await save(req, what); return send(res, 200, {}); }
+    if (req.method === "POST" && what === "look") {
+      if (!job.got.photo || !job.got.video) throw new UserError("Add a photo and a video first.");
+      if (++job.looks > 4) throw new UserError("That's enough changes. Start again with a new photo and video.");
+      ai = null; reel = null; job.error = ""; job.state = "looking"; void look();
+      return send(res, 202, {});
+    }
     if (req.method === "POST" && what === "make") {
       let raw = ""; for await (const c of req) if ((raw += c).length > 8000) throw new UserError("That's too much text.");
+      if (!ai) throw new UserError("Add a photo and a video first.");
       const words = read(JSON.parse(raw));
-      if (!job.got.photo || !job.got.video) throw new UserError("Add a photo and a video first.");
-      if (job.state === "refused") return send(res, 409, { error: job.error });
       if (job.made >= 4) throw new UserError("That's enough changes to this reel. Start a new one.");
-      job.error = ""; job.state = ai ? "making" : "looking"; void make(words);
+      if (busy()) return send(res, 409, { error: "Your reel is already being made." });
+      job.error = ""; job.progress = 0; job.state = "making"; void make(words);
       return send(res, 202, {});
     }
     send(res, 404, { error: "Not found" });

@@ -1,3 +1,3 @@
-- Fonts: Baloo 2, Mukta, Rozha One, Khand and the Noto Sans Indic families, all under the SIL Open Font License 1.1, via Fontsource.
+- Fonts: Baloo 2, Mukta, Rozha One, Khand, Anek and the Noto Sans Indic families, all under the SIL Open Font License 1.1, via Fontsource.
 - `gsap.min.js`: GSAP by GreenSock/Webflow, under its standard no-charge licence.
 - `music/`: made for this project by `scripts/make-music.mjs`. No outside recordings or samples, so no credit is needed.

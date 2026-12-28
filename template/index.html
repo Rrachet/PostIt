@@ -11,6 +11,7 @@
   {"id":"area","type":"string","label":"Area","default":"Area, City"},
   {"id":"phone","type":"string","label":"Phone","default":"98765 43210"},
   {"id":"cta","type":"string","label":"Call to action","default":"WhatsApp us"},
+  {"id":"closing","type":"string","label":"Last line, instead of the shop and button","default":""},
   {"id":"hookAt","type":"string","label":"Photo position, first scene","default":"50% 50%"},
   {"id":"prodAt","type":"string","label":"Photo position, product scene","default":"50% 50%"},
   {"id":"ctaAt","type":"string","label":"Photo position, last scene","default":"50% 50%"}
@@ -60,6 +61,12 @@
   #ctaWords { flex: 1; min-width: 0; }
   #ctaText { font-weight: 700; font-size: 62px; line-height: 1.15; }
   #ctaPhone { font-weight: 800; font-size: 96px; line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+  /* A last line on its own: big words over a taller photo. */
+  .closing #ctaBtn { display: none; }
+  .closing #ctaShop { top: 270px; height: 480px; }
+  .closing #ctaArea { top: 775px; height: 120px; font-weight: 700; }
+  .closing #ctaPhoto { top: 940px; height: 980px; }
 
   /* ---- food: chunky, loud, tilted ---- */
   #root.s-food { --display: "Baloo 2"; --body: "Mukta"; --lh: .98; }
@@ -143,14 +150,16 @@
   const p = PALETTES[style][Number(v.palette) % 3 || 0];
   root.classList.add("s-" + style);
   ["--bg", "--ink", "--accent", "--onAccent"].forEach((k, i) => root.style.setProperty(k, p[i]));
-  document.documentElement.lang = v.lang === "hi" ? "hi" : "en";
+  document.documentElement.lang = v.lang;
+  if (v.closing) root.classList.add("closing");
+  if (v.lang === "te") { root.style.setProperty("--display", "Anek Telugu"); root.style.setProperty("--body", "Anek Telugu"); root.style.setProperty("--dw", 800); }
   if (v.lang === "hi") root.style.setProperty("--lh", "1.2"); // room for vowel marks
 
   // Owner text goes in as plain text, never as HTML.
   const put = (sel, text) => { const el = document.querySelector(sel); if (el) el.textContent = String(text ?? ""); };
   put("#hookBox span", v.headline); put("#prodName span", v.product); put("#tag span", v.product);
   put("#offerProduct span", v.product); put("#priceBox span", v.price); put("#offerBox span", v.offer);
-  put("#ctaShop span", v.shop); put("#ctaArea span", v.area); put("#ctaText", v.cta); put("#ctaPhone", v.phone);
+  put("#ctaShop span", v.closing || v.shop); put("#ctaArea span", v.closing ? v.product : v.area); put("#ctaText", v.cta); put("#ctaPhone", v.phone);
   if ($("offer")) { if (!v.price) $("offer").classList.add("solo"); else if (!v.offer) $("offer").classList.add("solo2"); }
   $("hookPhoto").style.objectPosition = v.hookAt; $("prodPhoto").style.objectPosition = v.prodAt; $("ctaPhoto").style.objectPosition = v.ctaAt;
 
@@ -160,7 +169,7 @@
     if (!span.textContent || !box.clientHeight) return;
     span.style.overflowWrap = "normal";
     let lo = +box.dataset.min, hi = +box.dataset.max;
-    if (/[\u0980-\u0D7F]/.test(span.textContent)) box.style.lineHeight = 1.5; // these scripts hang letters below the line
+    if (/[\u0980-\u0D7F]/.test(span.textContent)) box.style.lineHeight = v.lang === "te" ? 1.22 : 1.5; // these scripts hang letters below the line
     const ok = (s) => { box.style.fontSize = s + "px"; return span.scrollHeight <= box.clientHeight && span.scrollWidth <= box.clientWidth; };
     if (!ok(lo)) { span.style.overflowWrap = "anywhere"; box.style.fontSize = lo + "px"; return; }
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; ok(mid) ? (lo = mid) : (hi = mid); }
@@ -203,7 +212,7 @@
   tl.fromTo("#ctaShop span", { y: 60, opacity: 0 }, { y: 0, opacity: 1, duration: d, ease }, 13);
   tl.fromTo("#ctaArea span", { opacity: 0 }, { opacity: 1, duration: d, ease }, 13.15);
   tl.fromTo("#ctaBtn", { scale: 0.86, opacity: 0 }, { scale: 1, opacity: 1, duration: d, ease }, 13.25);
-  tl.to("#ctaBtn", { scale: 1.04, duration: 0.25, yoyo: true, repeat: 3, ease: "sine.inOut" }, 14.5);
+  tl.to(v.closing ? "#ctaShop span" : "#ctaBtn", { scale: 1.04, duration: 0.25, yoyo: true, repeat: 3, ease: "sine.inOut" }, 14.5);
   window.__timelines = window.__timelines || {};
   window.__timelines["main"] = tl;
 })();

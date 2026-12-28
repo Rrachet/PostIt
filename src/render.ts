@@ -2,6 +2,7 @@ import { cpSync, mkdirSync, readFileSync, writeFileSync, copyFileSync, rmSync, s
 import { join, resolve } from "node:path";
 import { createRequire } from "node:module";
 import sharp from "sharp";
+import type { Lang } from "./catalogue.ts";
 import { cutMoment, run, type VideoInfo } from "./media.ts";
 
 export type Style = "food" | "fashion" | "home" | "services";
@@ -12,8 +13,10 @@ export const TRACKS: Record<Style, string[]> = {
 };
 export type ReelInput = {
   photo: string; video: string; info: VideoInfo; moments: number[]; music: string;
-  style: Style; palette: number; lang: "en" | "hi"; headline: string; product: string; price: string; offer: string;
-  shop: string; area: string; phone: string; focus: { x: number; y: number } | null;
+  style: Style; palette: number; lang: Lang; headline: string; product: string; price: string; offer: string;
+  shop: string; area: string; phone: string;
+  /** Last line of the reel. When set, it takes the place of the shop name and WhatsApp button. */
+  closing?: string; focus: { x: number; y: number } | null;
 };
 
 const TEMPLATE = resolve(import.meta.dirname, "../template");
@@ -48,7 +51,7 @@ export async function prepare(dir: string, r: ReelInput) {
   const [hookAt, prodAt, ctaAt] = await Promise.all([[1080, 1920], [900, 880], [1080, 520]].map(async ([w, h]) => fixed ?? placeIn(r.photo, w, h)));
   writeFileSync(join(dir, "vars.json"), JSON.stringify({
     style: r.style, palette: r.palette, lang: r.lang, headline: r.headline, product: r.product, price: r.price, offer: r.offer,
-    shop: r.shop, area: r.area, phone: r.phone, cta: r.lang === "hi" ? "WhatsApp करें" : "WhatsApp us", hookAt, prodAt, ctaAt,
+    shop: r.shop, area: r.area, phone: r.phone, closing: r.closing ?? "", cta: r.lang === "hi" ? "WhatsApp करें" : "WhatsApp us", hookAt, prodAt, ctaAt,
   }));
 }
 

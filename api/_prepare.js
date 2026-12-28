@@ -1,15 +1,14 @@
 // Runs once per deployment. It lays out the page, then sets up one machine with everything a reel needs and saves a copy of it.
 // Each submission starts from that copy, so nothing is installed while a shop owner waits.
-import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Sandbox, Snapshot } from "@vercel/sandbox";
 
-rmSync("dist", { recursive: true, force: true }); mkdirSync("dist/static", { recursive: true });
-cpSync("web", "dist", { recursive: true });
-for (const f of ["app.css", "photo.svg", "video.svg", "icon.svg", "icon-192.png", "icon-512.png"]) cpSync(`public/${f}`, `dist/static/${f}`);
-cpSync("template/fonts", "dist/static/fonts", { recursive: true });
+rmSync("dist", { recursive: true, force: true }); cpSync("web", "dist", { recursive: true });
+mkdirSync("dist/static/fonts", { recursive: true });
+for (const f of readdirSync("template/fonts")) if (f.startsWith("anek-")) cpSync(`template/fonts/${f}`, `dist/static/fonts/${f}`);
 if (process.argv.includes("--page-only")) process.exit(0);
 
 const pack = join(tmpdir(), "postit.tgz");
