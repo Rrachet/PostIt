@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-const { judge, placeFaces, shapeOf, speechRange } = await import("../src/studio.ts"), { LOOKS, planReel } = await import("../src/plan.ts"), { closeUp, faceAt, headTop } = await import("../src/reel.ts");
+const { judge, measured, placeFaces, shapeOf, speechRange } = await import("../src/studio.ts"), { LOOKS, planReel } = await import("../src/plan.ts"), { closeUp, faceAt, headTop } = await import("../src/reel.ts");
 type Look = keyof typeof LOOKS; const names = { headline: "Fresh today", product: "Jalebi" }, every = Object.keys(LOOKS) as Look[];
 const mask = (w: number, h: number, l: number, t: number, r: number, b: number) => { const m = new Uint8Array(w * h); for (let y = t; y < b; y++) for (let x = l; x < r; x++) m[y * w + x] = 255; return m; };
 
@@ -39,4 +39,7 @@ test("the picture is cut around the face, and never past its edge", () => {
   const edge = shapeOf(i, [{ ...face, x: 0.95 }]); assert.ok(edge.cx <= 1 && edge.cx > 0.6);
 });
 test("the face is found for the right moment", () => { const at = (t: number, x: number) => ({ t, x, y: 500, w: 200, h: 260 }), all = [at(0, 100), at(1, 100), at(2, 100), at(8, 700), at(9, 700)]; assert.equal(faceAt(all, 0, 2)!.x, 100); assert.equal(faceAt(all, 8, 1)!.x, 700); assert.equal(faceAt([], 0, 2), null); assert.ok(headTop(faceAt(all, 0, 2)!) < 500); assert.ok(!closeUp(null) && !closeUp({ x: 0, y: 0, w: 220, h: 300 }) && closeUp({ x: 0, y: 0, w: 520, h: 700 })); });
+test("the loudness is read, whatever FFmpeg prints around it", () => {
+  const j = '{\n\t"input_i" : "-20.1",\n\t"target_offset" : "0.2"\n}'; for (const log of [`[Parsed_loudnorm_8] \n${j}\n`, `x {y} ${j}\n[out#0/null @ 0x1] video:0KiB audio:984KiB muxing overhead: unknown\n`]) assert.equal(measured(log)?.input_i, "-20.1"); assert.equal(measured("nothing here"), null);
+});
 test("the Template4U files the reel needs are here", () => { for (const f of ["shimmer-sweep.html", "grain-overlay.html", "LICENSE"]) assert.ok(existsSync(`template/template4u/${f}`)); assert.match(readFileSync("template/template4u/shimmer-sweep.html", "utf8"), /shimmer-pos/); });

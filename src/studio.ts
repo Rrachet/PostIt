@@ -100,19 +100,23 @@ export async function cutPerson(refined: string, pieces: { from: number; d: numb
   catch (e) { console.error("[studio] person:", (e as Error).message); return []; }
 }
 
-/** Takes the background noise out of the voice, then makes it clear, even and loud. */
+/** FFmpeg's loudness measurements. Newer versions print more messages after them. */
+export const measured = (log: string): Record<string, string> | null => { const all = log.match(/\{[^{}]*"input_i"[^{}]*\}/g); try { return all ? JSON.parse(all[all.length - 1]) : null; } catch { return null; } };
+
+/** Takes the background noise out of the voice, then makes it clear, even and loud. If a step fails, the voice is kept as it was: only a video without sound gives null. */
 export async function cleanVoice(video: string, dir: string): Promise<string | null> {
-  const raw = join(dir, "voice-raw.wav"), quiet = join(dir, "voice-quiet.wav"), dest = join(dir, "voice.wav");
+  const raw = join(dir, "voice-raw.wav"), quiet = join(dir, "voice-quiet.wav"), dest = join(dir, "voice.wav"); rmSync(dest, { force: true });
+  try { await run("ffmpeg", ["-v", "error", "-y", ...LOCAL, "-i", video, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", raw], { timeout: 30_000 }); }
+  catch (e) { if (!/matches no streams/.test((e as Error).message)) console.error("[studio] voice:", (e as Error).message); return null; }
   try {
-    await run("ffmpeg", ["-v", "error", "-y", ...LOCAL, "-i", video, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", raw], { timeout: 30_000 });
     let from = quiet; try { await child("voice.ts", [raw, quiet], 90_000); } catch (e) { console.error("[studio] voice:", (e as Error).message); from = raw; }
-    const shape = `highpass=f=85,${from === raw ? "afftdn=nr=14:nf=-32:tn=1," : ""}equalizer=f=280:t=q:w=1.1:g=-2.5,equalizer=f=3200:t=q:w=1:g=2.5,treble=f=9500:g=2,deesser=i=0.25,acompressor=threshold=0.09:ratio=3.2:attack=8:release=140:makeup=2`;
+    const shape = `highpass=f=85,${from === raw ? "afftdn=nr=14:nf=-32:tn=1," : ""}equalizer=f=280:t=q:w=1.1:g=-2.5,equalizer=f=3200:t=q:w=1:g=2.5,treble=f=9500:g=2,deesser=i=0.25,acompressor=threshold=0.09:ratio=3.2:attack=8:release=140:makeup=2`, level = "loudnorm=I=-14.5:TP=-1.5:LRA=8";
     // Measured first and then set in one step, so the level doesn't wander.
-    const m = JSON.parse(/\{[^{}]*\}\s*$/.exec(await said(["-i", from, "-af", `${shape},loudnorm=I=-14.5:TP=-1.5:LRA=8:print_format=json`, "-f", "null", "-"]))![0]);
-    if (!Number.isFinite(Number(m.input_i))) throw new Error("the sound is silent");
-    await run("ffmpeg", ["-v", "error", "-y", "-i", from, "-af", `${shape},loudnorm=I=-14.5:TP=-1.5:LRA=8:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true,aresample=48000,alimiter=limit=0.84:level=0`, "-c:a", "pcm_s16le", dest], { timeout: 60_000 });
+    const m = measured(await said(["-i", from, "-af", `${shape},${level}:print_format=json`, "-f", "null", "-"])); if (!m) console.error("[studio] voice: the loudness could not be measured");
+    if (m && !Number.isFinite(Number(m.input_i))) return raw;
+    await run("ffmpeg", ["-v", "error", "-y", "-i", from, "-af", `${shape},${level}${m ? `:measured_I=${m.input_i}:measured_TP=${m.input_tp}:measured_LRA=${m.input_lra}:measured_thresh=${m.input_thresh}:offset=${m.target_offset}:linear=true` : ""},aresample=48000,alimiter=limit=0.84:level=0`, "-c:a", "pcm_s16le", dest], { timeout: 60_000 });
     return dest;
-  } catch (e) { if (!/matches no streams/.test((e as Error).message)) console.error("[studio] voice:", (e as Error).message); return null; }
+  } catch (e) { console.error("[studio] voice:", (e as Error).message); return raw; }
 }
 /** FFmpeg prints its measurements as messages, so those are collected. */
 async function said(args: string[]) { let s = ""; await run("ffmpeg", ["-hide_banner", "-nostats", ...args], { timeout: 60_000, onOut: (x) => { s += x; } }); return s; }

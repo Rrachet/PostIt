@@ -1,6 +1,6 @@
 // Sends a made-up photo and video through the machine's own server and checks that a reel comes back.
 import { spawn, execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync } from "node:fs";
+import { existsSync, readFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 const key = "test-key-test-key-test-key", port = "8099", at = `http://127.0.0.1:${port}/${key}/`, dir = mkdtempSync(join(tmpdir(), "box-"));
@@ -19,7 +19,9 @@ try {
     if (s.state === "prompt" && !s.prompt.voice) throw new Error("The voice in the test video was not heard");
     if (s.state === "prompt" && !/country/i.test(s.prompt.said?.text ?? "")) throw new Error(`The words in the test video were not understood: ${JSON.stringify(s.prompt.said)}`);
     if (s.state === "prompt") await post("make", { lang: "te", product: "Test product", headline: s.prompt.words.te.headlines[0], closing: s.prompt.closings.te[s.prompt.style][0] });
-    if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000; break; }
+    if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000;
+      // This file only exists when every step of the voice cleaning worked.
+      if (!existsSync(join(process.env.DATA_DIR ?? ".data", "job/voice.wav"))) throw new Error("The voice in the test video was not cleaned"); break; }
     if (s.state === "failed" || s.state === "refused") throw new Error(s.error);
   }
 } finally { p.kill(); }
