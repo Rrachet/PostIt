@@ -2,6 +2,8 @@
 # Prepares a fresh Ubuntu machine with Node. Run "system <user>" as root, then "app" as that user.
 set -euo pipefail
 umask 022
+# Downloads sometimes drop halfway, so each one gets three chances.
+again() { for i in 1 2 3; do "$@" && return 0; echo "Try $i failed: $*"; sleep 5; done; return 1; }
 if [ "$1" = system ]; then
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
@@ -12,13 +14,13 @@ else
   # The renderer only runs from folders that no other account can change.
   tar xzf /tmp/postit.tgz -C /opt/postit --no-same-permissions; cd /opt/postit; chmod -R go-w .
   export HOME=/opt/postit/home DATA_DIR=/opt/postit/data HYPERFRAMES_NO_TELEMETRY=1 DO_NOT_TRACK=1; mkdir -p "$HOME" "$DATA_DIR"
-  npm ci --omit=dev --no-audit --no-fund
-  node src/doctor.ts
+  again npm ci --omit=dev --no-audit --no-fund
+  again node src/doctor.ts
   node scripts/template4u.mjs
-  node src/cutout.ts   # downloads the background remover
-  node src/transcribe.ts   # downloads the speech recognisers
-  node src/person.ts   # downloads the face finder and the person cut-out
-  node src/voice.ts   # downloads the voice cleaner
+  again node src/cutout.ts   # downloads the background remover
+  again node src/transcribe.ts   # downloads the speech recognisers
+  again node src/person.ts   # downloads the face finder and the person cut-out
+  again node src/voice.ts   # downloads the voice cleaner
   # One real reel, so a machine that can't make them never goes live.
   node scripts/test-box.mjs
   rm -rf "$DATA_DIR/job" "$HOME/.npm" /tmp/postit.tgz
