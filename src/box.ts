@@ -10,9 +10,10 @@ import { preparePhoto, probeVideo, stills, UserError, type VideoInfo } from "./m
 import type { Understanding } from "./understand.ts";
 import { STYLES, TRACKS, type Style } from "./render.ts";
 import { makeReel } from "./reel.ts";
-import { findSpeech, planReel, productShot, refineVideo, shapeOf, type Product, type Speech } from "./studio.ts";
+import { findSpeech, hearWords, planReel, productShot, refineVideo, shapeOf, type Product, type Speech } from "./studio.ts";
 import { CLOSINGS, LANGS, type Lang } from "./catalogue.ts";
 import { refusal, tidy } from "./text.ts";
+import { retime, spell, type Said } from "./words.ts";
 
 const KEY = process.env.BOX_KEY ?? "";
 if (!/^[\w-]{20,}$/.test(KEY)) throw new Error("BOX_KEY is missing");
@@ -23,7 +24,7 @@ const at = (f: string) => join(dir, f);
 type State = "waiting" | "looking" | "prompt" | "making" | "ready" | "failed" | "refused";
 const job = { state: "waiting" as State, step: "", progress: 0, error: "", fault: "", got: { photo: false, video: false }, looks: 0, made: 0 };
 let info: VideoInfo | null = null, ai: Understanding | null = null, reel: Record<string, unknown> | null = null;
-let speech: Speech = null, studio: Promise<Product> | null = null;
+let speech: Speech = null, said: Said | null = null, studio: Promise<Product> | null = null;
 
 let looker: ChildProcess | null = null;
 const startLooker = () => { const c = looker = fork(join(import.meta.dirname, "looker.ts"), [], { execArgv: ["--disable-warning=ExperimentalWarning"] }); c.on("error", (e) => console.error("[box] looker:", e.message)); c.once("exit", () => { if (looker === c) looker = null; }); return c; };
@@ -47,9 +48,9 @@ async function look() {
     job.step = "photo"; await preparePhoto(at("photo.raw"), at("photo.jpg"));
     job.step = "video"; const pics = await stills(at("video.raw"), dir, info);
     if (!pics.length) throw new UserError("We couldn't read that video. Record it again and add the new one.");
-    job.step = "words"; const [seen, said] = await Promise.all([study(at("photo.jpg"), pics, info.duration, Date.now() % 997), findSpeech(at("video.raw"), dir)]);
+    job.step = "words"; const [seen, heard] = await Promise.all([study(at("photo.jpg"), pics, info.duration, Date.now() % 997), findSpeech(at("video.raw"), dir).then(async (s) => ({ s, words: await hearWords(s, dir) }))]);
     if (!seen.allowed) { job.state = "refused"; job.error = refusal(seen.reason); return; }
-    ai = seen; speech = said; job.state = "prompt";
+    ai = seen; speech = heard.s; said = heard.words?.lang === "en" ? { lang: "en", words: spell(heard.words.words, seen.words.en.product) } : heard.words; job.state = "prompt";
     // The slow work starts while the owner reads the prompt. One after the other, because the cut-out needs most of the memory.
     const v = info; studio = productShot(at("photo.jpg"), dir).then(async (shot) => { await refineVideo(at("video.raw"), v, dir, at("refined.mp4")); return shot; });
     studio.catch((e) => console.error("[box] studio:", e));
@@ -61,17 +62,19 @@ function read(b: any) {
   const lang: Lang = LANGS.includes(b.lang) ? b.lang : "en", style: Style = STYLES.includes(b.style) ? b.style : ai!.style;
   const product = tidy(b.product, 30) || ai!.words[lang].product;
   if (!product) throw new UserError("Type the product's name in the prompt.");
-  return { lang, style, product, headline: tidy(b.headline, 40) || ai!.words[lang].headlines[0], closing: tidy(b.closing, 60) || CLOSINGS[lang][style][0] };
+  // The owner may have corrected the subtitles, or emptied them to have none.
+  const text = typeof b.said === "string" ? tidy(b.said, 500) : null, spoken: Said | null = said && (text === null ? said : text ? { lang: said.lang, words: retime(said.words, text) } : null);
+  return { lang, style, product, spoken, headline: tidy(b.headline, 40) || ai!.words[lang].headlines[0], closing: tidy(b.closing, 60) || CLOSINGS[lang][style][0] };
 }
 
-async function make(w: ReturnType<typeof read>) {
+async function make({ spoken, ...w }: ReturnType<typeof read>) {
   try {
     const n = job.made++, begun = Date.now(), late = () => { job.progress = Math.max(job.progress, Math.min(28, Math.round((Date.now() - begun) / 1400))); };
     job.step = "studio"; const tick = setInterval(late, 1000); let shot: Product;
     try { shot = await studio!; } finally { clearInterval(tick); }
     job.step = "reel"; const from = job.progress;
     await makeReel(at("work"), { ...w, shot, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], video: at("video.raw"), refined: at("refined.mp4"), shape: shapeOf(info!),
-      plan: planReel(info!.duration, speech, ai!.moments) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
+      plan: planReel(info!.duration, speech, ai!.moments, spoken) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
     reel = { ...w, version: job.made, caption: [w.headline, w.product, w.closing].join("\n") };
     job.state = "ready";
   } catch (e) { fail(e); }
@@ -100,7 +103,7 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && what === "status") return send(res, 200, {
       state: job.state, step: job.step, progress: job.progress, error: job.error, fault: job.fault, reel: job.state === "ready" ? reel : null,
-      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, seconds: Math.round(planReel(info!.duration, speech, ai.moments).total) },
+      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, said: said ? { lang: said.lang, text: said.words.map((x) => x.w).join(" ") } : null, seconds: Math.round(planReel(info!.duration, speech, ai.moments, said).total) },
     });
     if (req.method === "GET" && what === "reel.mp4" && job.state === "ready") return file(res, "reel.mp4", "video/mp4");
     if (req.method === "GET" && what === "photo.jpg" && ai) return file(res, "photo.jpg", "image/jpeg");

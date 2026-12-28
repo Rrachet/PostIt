@@ -106,10 +106,10 @@ Fonts, music and libraries are credited in `template/CREDITS.md`.
 
 ## How a reel is made
 
-1. **Understand.** `src/looker.ts` recognises the product and picks the best shots. `src/studio.ts` finds where the owner is talking.
+1. **Understand.** `src/looker.ts` recognises the product and picks the best shots. `src/studio.ts` finds where the owner is talking. `src/transcribe.ts` writes down the words in Hindi, Telugu or English, on the same machine, with the time of each. `src/words.ts` turns prices into figures and picks out the facts: price, offer, delivery, material. The owner can correct the words before generating.
 2. **Photo.** `src/cutout.ts` removes the background with BiRefNet lite. If there is no clean cut-out, the tidied photo is used in a window.
 3. **Video.** FFmpeg steadies, cleans and sharpens it. Small or sideways video sits in a card, so it isn't stretched until it blurs.
-4. **Sound.** The voice is cleaned and made louder, and the music drops under it. With no voice in the video, the music plays alone.
+4. **Sound.** The voice is cleaned and made louder, and the music drops under it. With no voice in the video, the music plays alone. Subtitles follow the voice word by word, in the caption style of each Template4U look, and the facts fill the screen as they are spoken.
 5. **Reel.** `src/reel.ts` fills `template/reel.html` with the prompt and renders it with HyperFrames. The four looks (Play Mode, Warm Grain, Swiss Grid, Vignelli) and the shimmer, grain and grid wipe effects come from [Template4U](https://github.com/Rrachet/Template4U). `scripts/template4u.mjs` fetches the effects again at every deployment.
 
 The background remover needs about 6 GB of memory for ten seconds, so each AI step runs in its own process, one after the other.

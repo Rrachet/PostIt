@@ -60,7 +60,7 @@ body:not([data-step=add]) .set[data-scene="1"] .photo { opacity: 0; } [data-look
 .reel { width: 100%; height: 100%; background: #000; object-fit: cover; z-index: 3; }
 
 .prompt { font-size: clamp(25px, 6.7vw, 32px); line-height: 1.42; font-weight: 450; margin-top: 10px; text-wrap: pretty; } .prompt:is(:lang(hi), :lang(te)) { font-size: clamp(22px, 5.9vw, 29px); line-height: 1.6; }
-.prompt :is([contenteditable], .style) { font-weight: 750; background: var(--pale); border-radius: 9px; padding: .06em .28em; box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: text; } .prompt .style { cursor: pointer; font-size: inherit; line-height: 1.2; }
+.prompt :is([contenteditable], .style) { font-weight: 750; background: var(--pale); border-radius: 9px; padding: .06em .28em; box-decoration-break: clone; -webkit-box-decoration-break: clone; cursor: text; } .prompt [data-key=said] { font-size: .92em; font-weight: 600; } .prompt.long, .prompt.long:is(:lang(hi), :lang(te)) { font-size: clamp(19px, 5vw, 24px); line-height: 1.5; margin-top: 6px; } .prompt .style { cursor: pointer; font-size: inherit; line-height: 1.2; }
 .prompt [contenteditable]:focus { outline: 3px solid var(--ink); outline-offset: 1px; } .prompt [contenteditable]:empty::before { content: attr(data-blank); opacity: .62; } .prompt .times { font-weight: 750; font-variant-numeric: tabular-nums; }
 .shuffle { width: 44px; height: 44px; vertical-align: middle; margin: -8px 0 -8px 2px; padding: 9px; border-radius: 50%; } .shuffle:hover { background: oklch(from var(--ink) l c h / .12); } .shuffle svg { width: 100%; height: 100%; display: block; }
 .tip { margin-top: 16px; font-size: 16px; max-width: 52ch; }
@@ -77,6 +77,7 @@ body:not([data-step=add]) .set[data-scene="1"] .photo { opacity: 0; } [data-look
   main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 4vw; padding: 0 4vw 12px; } .set { margin: 0 auto; }
   body:not([data-step=add]) { --w: min(34vw, 45svh); }
   h1 { font-size: min(9.3vw, 18svh); line-height: .86; } h1:lang(hi) { font-size: min(6.2vw, 13svh); } h1:lang(te) { font-size: min(5vw, 11svh); line-height: 1.2; } h2 { font-size: min(5.4vw, 80px); } .lead { font-size: 22px; margin-top: 24px; }
+  .prompt.long, .prompt.long:is(:lang(hi), :lang(te)) { font-size: min(1.95vw, 3.6svh); }
   .prompt { font-size: min(2.75vw, 5.2svh); line-height: 1.38; } .prompt:is(:lang(hi), :lang(te)) { font-size: min(2.3vw, 4.4svh); } .go { max-width: 560px; margin-top: 28px; }
 }
 @media (max-height: 480px) and (max-width: 899px) { [data-step=add] { --w: 24vw; } }

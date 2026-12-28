@@ -40,6 +40,21 @@
 
   /* The paper grain lies on the paper, not on the owner's video. */
   #grain-overlay { z-index: 50 !important; } .take { z-index: 55; } #name { z-index: 56; }
+
+  /* What the owner says: subtitles in time with the voice, facts shown large as they come up, and the facts again at the end. */
+  #caps, #bigs { position: absolute; left: 60px; width: 960px; } #caps { z-index: 62; top: 1340px; height: 240px; } #bigs { z-index: 58; top: 290px; height: 340px; } .v-square #bigs { top: 70px; height: 300px; }
+  .cap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; visibility: hidden; } .cap > div { display: flex; flex-wrap: wrap; justify-content: center; column-gap: .24em; max-width: 960px; font-size: 80px; line-height: 1.22; }
+  .cap span { display: inline-block; white-space: nowrap; } .call { position: absolute; left: 0; top: 0; visibility: hidden; } .call .block { display: inline-block; overflow: hidden; max-width: 960px; transform-origin: 0 50%; } .call .words { display: block; } .up { display: inline-block; overflow: hidden; vertical-align: top; padding: .06em 0; margin: -.06em 0; } .up > i { display: inline-block; font-style: normal; }
+  #facts { position: absolute; left: 80px; top: 770px; width: 920px; display: flex; flex-wrap: wrap; gap: 18px; } #facts b { font-weight: inherit; font-size: 54px; line-height: 1.25; padding: 10px 30px; background: var(--ink); color: var(--bg); border-radius: var(--round); }
+  .ghost { position: absolute; left: 0; white-space: nowrap; font-size: 330px; line-height: 1.15; opacity: .06; }
+  .talk #hookText { top: 190px; height: 410px; } .talk #hook .item { top: 640px; height: 690px; } .talk #showText { top: 180px; height: 390px; } .talk #show .item { top: 620px; height: 710px; } .talk.k-stand #hook .item { height: 1280px; } .talk.k-stand #show .item { height: 1300px; } .talk #name { top: 290px; } .v-square.talk #name { top: 340px; }
+  .told #outText { top: 200px; height: 420px; } .told #outName { top: 640px; height: 100px; } .told #out .item { top: 1010px; height: 690px; } .told.k-stand #out .item { height: 910px; }
+  .s-hi { line-height: 1.25; } .s-te { font-family: "Anek Telugu", "Indic", sans-serif; font-weight: 800; line-height: 1.25; }
+  .l-play .cap span { background: var(--tag); color: var(--tagInk); padding: .02em .28em; border-radius: 26px; margin: 6px 0; box-shadow: 0 10px 0 rgba(0,0,0,.16); } .l-play .cap > div { column-gap: .1em; } .l-play .cap .hot { background: #ffe500; color: #0a1e5c; }
+  .l-play .block { background: #ffe500; color: #0057ff; border: 12px solid #fff; border-radius: 50px; padding: 14px 46px; } .l-play .call { rotate: -3deg; }
+  .l-warm .cap { font-family: "Mukta", "Indic", sans-serif; font-weight: 800; } .l-warm .cap.s-te { font-family: "Anek Telugu", "Indic", sans-serif; } .l-warm .cap > div { background: #2f4a2e; color: #f5f0e0; padding: 16px 44px; border-radius: 44px; box-shadow: 0 12px 30px rgba(40,30,10,.25); } .l-warm .block { background: #c45d3e; color: #fdf6e6; border-radius: 40px; padding: 18px 48px; }
+  .l-swiss .cap > div { background: #0a1e3d; color: #f2f2f2; padding: 18px 36px; } .l-swiss .cap span { padding: 0 .1em; } .l-swiss .cap > div { column-gap: .08em; } .l-swiss .block { background: #d4a017; color: #0a1e3d; padding: 16px 40px; border-left: 22px solid #0a1e3d; }
+  .l-vignelli .cap > div { background: #fff; color: #000; padding: 14px 36px 18px; border-top: 12px solid #c00; box-shadow: 0 16px 40px rgba(0,0,0,.25); } .l-vignelli .block { background: #c00; color: #fff; padding: 14px 44px; } .l-vignelli :is(.cap, .block, #facts):not(.s-te) { text-transform: uppercase; }
   .deco { position: absolute; } .wipe { position: absolute; z-index: 60; } #grid-pixelate-overlay { z-index: 60 !important; }
 
   /* Play Mode: stickers, blobs and bounce */
@@ -61,6 +76,7 @@
   <div id="hook" class="scene clip" data-start="0" data-duration="/*HOOK*/2" data-track-index="1"><div class="back"></div><div class="item"><div class="pose"><img class="shade" src="media/shadow.png" alt=""><img src="media/product.png" alt=""><div class="shine"><div class="shimmer-sweep-target"></div></div></div></div><div class="fit" id="hookText" data-max="250" data-min="64"><span></span></div></div>
 <!--SHOW-->
   <div id="out" class="scene clip" data-start="/*OUT*/12" data-duration="/*OUTD*/3" data-track-index="1"><div class="back"></div><div class="item"><div class="pose"><img class="shade" src="media/shadow.png" alt=""><img src="media/product.png" alt=""><div class="shine"><div class="shimmer-sweep-target"></div></div></div></div><div class="fit" id="outText" data-max="230" data-min="60"><span></span></div><div class="fit" id="outName" data-max="76" data-min="40"><span></span></div></div>
+  <div id="bigs"></div><div id="caps"></div>
 <!--COMPONENTS-->
   <audio id="sound" src="media/sound.m4a" data-start="0" data-duration="/*TOTAL*/16" data-track-index="9" data-volume="1"></audio>
 </div>
@@ -86,9 +102,18 @@
 
   // Owner text goes in as plain text, never as HTML.
   const put = (q, t) => { const e = document.querySelector(q); if (e) e.textContent = String(t ?? ""); };
-  put("#hookText span", v.headline); put("#showText span", v.product); put("#name", v.product); put("#outText span", v.closing); put("#outName span", v.product);
+  put("#hookText span", v.headline); put("#showText span", plan.show?.text ?? v.product); put("#name", v.product); put("#outText span", v.closing); put("#outName span", v.product);
 
- // The ready-made shadow goes exactly under the product, a little lower.
+  const talk = plan.lines.length > 0, told = plan.facts.length > 0, tongue = "s-" + (plan.said || "en"); if (talk) root.classList.add("talk"); if (told) root.classList.add("told");
+  const make = (tag, cls, host) => { const e = document.createElement(tag); e.className = cls; host.append(e); return e; };
+  /** Puts each word behind its own edge, so words can rise into view. */
+  const rise = (host, text) => { host.textContent = ""; String(text).split(" ").forEach((w, i) => { if (i) host.append(" "); make("i", "", make("span", "up", host)).textContent = w; }); };
+  const caps = plan.lines.map((l) => { const e = make("div", "cap " + tongue, $("caps")), b = make("div", "", e); return { ...l, e, b, words: l.words.map((w) => { const s = make("span", w.hot ? "hot" : "", b); s.textContent = w.w; return { ...w, s }; }) }; });
+  const calls = plan.big.map((c) => { const e = make("div", "call", $("bigs")), b = make("div", "block " + tongue, e), w = make("span", "words", b); rise(w, c.text); return { ...c, e, b, w }; });
+  if (told) { const f = document.createElement("div"); f.id = "facts"; f.className = tongue; $("out").append(f); plan.facts.forEach((t) => { make("b", "", f).textContent = t; }); }
+  if (plan.show?.text) { $("showText").classList.add(tongue); $("showText").dataset.max = 380; if (/^₹[\d,]+$/.test(plan.show.text)) $("showText").style.lineHeight = 1; rise(document.querySelector("#showText span"), plan.show.text); for (let i = 0; i < 6; i++) { const g = make("div", "ghost " + tongue, document.querySelector("#show .back")); g.textContent = Array(6).fill(plan.show.text).join("  "); g.style.top = i * 330 - 20 + "px"; } }
+
+  // The ready-made shadow goes exactly under the product, a little lower.
   all(".pose").forEach((e) => { const W = e.offsetWidth, H = e.offsetHeight, w = Math.min(W, H * plan.ratio), h = w / plan.ratio, p = Math.max(w, h) * 20 / 350, s = e.querySelector(".shade").style;
     s.left = (W - w) / 2 - p + "px"; s.top = (v.kind === "stand" ? H - h : (H - h) / 2) - p + 34 + "px"; s.width = w + 2 * p + "px"; s.height = h + 2 * p + "px"; });
 
@@ -96,10 +121,10 @@
   const deco = (scene, cls, css) => { const host = $(scene); if (!host) return; const e = document.createElement(css.src ? "img" : "div"); if (css.src) { e.src = css.src; delete css.src; } e.className = "deco " + cls; Object.assign(e.style, css); host.insertBefore(e, host.querySelector(".item") ?? null); };
   const px = (l, t, w, h, bg) => ({ left: l + "px", top: t + "px", width: w + "px", height: h + "px", background: `var(--${bg})` });
   const free = v.kind === "free" || v.kind === "stand";
-  for (const [s, y] of [["hook", 1210], ["show", 1140], ["out", 1330]]) {
+  for (const [s, y] of talk ? [["hook", 1000], ["show", 980], ["out", told ? 1370 : 1330]] : [["hook", 1210], ["show", 1140], ["out", 1330]]) {
     if (look === "play") { if (free) deco(s, "blob big", px(130, y - 410, 820, 820, "shape")); deco(s, "blob bit", px(860, y - 480, 150, 150, "shape2")); deco(s, "blob bit", px(50, y + 300, 110, 110, "shape2")); }
     if (look === "warm") { if (free) deco(s, "disc big", px(110, y - 430, 860, 860, "shape")); deco(s, "disc bit", px(-190, y + 260, 460, 460, "shape2")); }
-    if (look === "swiss") { if (c[s][0] === "#f2f2f2") deco(s, "rules", { src: "swiss-grid.svg" }); if (free) deco(s, "big", px(200, y - 380, 680, 760, "shape2")); deco(s, "bit", px(80, s === "hook" ? 745 : s === "show" ? 575 : 935, 260, 14, "shape")); }
+    if (look === "swiss") { if (c[s][0] === "#f2f2f2") deco(s, "rules", { src: "swiss-grid.svg" }); if (free) deco(s, "big", px(200, y - 380, 680, 760, "shape2")); deco(s, "bit", px(80, (talk ? { hook: 615, show: 590, out: told ? 625 : 935 } : { hook: 745, show: 575, out: 935 })[s], 260, 14, "shape")); }
     if (look === "vignelli") { deco(s, "big", px(900, 0, 180, 1920, "shape")); }
   }
   if (look === "swiss") { const g = new Image(); g.src = "swiss-grid.svg"; g.className = "rules"; $("back").append(g); }
@@ -114,7 +139,10 @@
     if (!ok(lo)) { s.style.overflowWrap = "anywhere"; box.style.fontSize = lo + "px"; return; }
     while (hi - lo > 1) { const m = (lo + hi) >> 1; ok(m) ? (lo = m) : (hi = m); } box.style.fontSize = lo + "px";
   }
-  const fitAll = () => { if (look === "vignelli") all(".fit").forEach((f) => (f.style.width = "780px")); all(".fit").forEach(fit); let n = 64; const t = $("name"); t.style.fontSize = n + "px"; while (t.offsetWidth > 860 && n > 30) t.style.fontSize = --n + "px"; };
+  const shrink = (e, n, ok) => { do e.style.fontSize = n + "px"; while (!ok() && (n -= 2) > 28); };
+  const fitAll = () => { for (const k of caps) shrink(k.b, 96, () => k.b.offsetHeight <= 240 && k.b.scrollWidth <= 960); for (const k of calls) shrink(k.b, 210, () => k.b.offsetHeight <= $("bigs").offsetHeight && k.w.scrollWidth <= k.b.clientWidth && [...k.w.children].every((w) => w.offsetWidth <= 860));
+    if (told) all("#facts b").forEach((b) => shrink(b, 54, () => b.offsetWidth <= 920)); let m = 54; while (told && $("facts").offsetHeight > 220 && m > 30) { m -= 2; all("#facts b").forEach((b) => (b.style.fontSize = m + "px")); }
+    if (look === "vignelli") all(".fit").forEach((f) => (f.style.width = "780px")); all(".fit").forEach(fit); let n = 64; const t = $("name"); t.style.fontSize = n + "px"; while (t.offsetWidth > 860 && n > 30) t.style.fontSize = --n + "px"; };
   fitAll(); document.fonts.ready.then(fitAll);
 
   const tl = gsap.timeline({ paused: true }), slow = look === "warm", d = slow ? 0.9 : 0.5, pop = { play: "back.out(1.9)", warm: "power2.out", swiss: "expo.out", vignelli: "expo.out" }[look];
@@ -133,8 +161,35 @@
   }
   tl.fromTo("#outText span", { scale: 1 }, { scale: 1.035, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, plan.out + 1.5);
   plan.clips.forEach((k, i) => { tl.fromTo("#take" + i, { scale: i ? 1.06 : 1 }, { scale: 1, duration: 0.45, ease: "power2.out" }, k.t); });
-  tl.fromTo("#name", { x: -900 }, { x: 0, duration: 0.6, ease: slow ? "power2.out" : "expo.out" }, plan.hook + 0.35);
-  tl.set("#name", { autoAlpha: 0 }, 0); tl.set("#name", { autoAlpha: 1 }, plan.hook + 0.05); if (plan.show) { tl.set("#name", { autoAlpha: 0 }, plan.show.t); tl.set("#name", { autoAlpha: 1 }, plan.show.t + plan.show.d); } tl.set("#name", { autoAlpha: 0 }, plan.out);
+  // The name tag leaves before the first fact needs its place.
+  const stay = plan.lines.length ? Math.min(plan.hook + 2.6, (plan.big[0]?.t ?? 99) - 0.15, plan.show?.t ?? 99, plan.out) : 99, named = stay - plan.hook > 1.1;
+  tl.set("#name", { autoAlpha: 0 }, 0);
+  if (named) { tl.fromTo("#name", { x: -900 }, { x: 0, duration: 0.6, ease: slow ? "power2.out" : "expo.out" }, plan.hook + 0.35); tl.set("#name", { autoAlpha: 1 }, plan.hook + 0.05); }
+  if (named && stay < 99) { tl.to("#name", { x: -1000, duration: 0.3, ease: "power2.in" }, stay - 0.3); tl.set("#name", { autoAlpha: 0 }, stay); }
+  else if (named) { if (plan.show) { tl.set("#name", { autoAlpha: 0 }, plan.show.t); tl.set("#name", { autoAlpha: 1 }, plan.show.t + plan.show.d); } tl.set("#name", { autoAlpha: 0 }, plan.out); }
+
+  // Subtitles: each word lights up as it is spoken.
+  for (const k of caps) {
+    tl.set(k.e, { autoAlpha: 1 }, k.t); tl.set(k.e, { autoAlpha: 0 }, k.t + k.d);
+    if (look === "warm") tl.fromTo(k.b, { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.16, ease: "power2.out" }, k.t);
+    if (look === "vignelli") tl.fromTo(k.b, { y: 34 }, { y: 0, duration: 0.25, ease: "expo.out" }, k.t);
+    k.words.forEach((w, i) => {
+      const off = k.words[i + 1]?.t ?? k.t + k.d;
+      if (look === "play") { tl.set(w.s, { opacity: 0 }, 0); tl.fromTo(w.s, { opacity: 1, scale: 0.5, rotation: i % 2 ? 5 : -5 }, { opacity: 1, scale: 1, rotation: i % 2 ? 1.5 : -1.5, duration: 0.24, ease: "back.out(2.4)", immediateRender: false }, w.t); }
+      if (look === "warm") { tl.set(w.s, { color: "#ffc45e" }, w.t); if (!w.hot) tl.set(w.s, { color: "#f5f0e0" }, off); }
+      if (look === "swiss") { tl.set(w.s, { backgroundColor: "#d4a017", color: "#0a1e3d" }, w.t); if (!w.hot) tl.set(w.s, { backgroundColor: "rgba(212,160,23,0)", color: "#f2f2f2" }, off); }
+      if (look === "vignelli") { tl.set(w.s, { color: "#c00" }, w.t); if (!w.hot) tl.set(w.s, { color: "#000" }, off); }
+    });
+  }
+  // Facts: a block opens, the words rise inside it, and it closes.
+  for (const k of calls) {
+    tl.set(k.e, { autoAlpha: 1 }, k.t); tl.set(k.e, { autoAlpha: 0 }, k.t + k.d);
+    if (look === "play") tl.fromTo(k.b, { scale: 0.3, transformOrigin: "20% 60%" }, { scale: 1, duration: 0.5, ease: "back.out(2)" }, k.t); else tl.fromTo(k.b, { clipPath: "inset(0% 100% 0% 0%)" }, { clipPath: "inset(0% 0% 0% 0%)", duration: slow ? 0.5 : 0.32, ease: "power3.inOut" }, k.t);
+    tl.fromTo(k.w.querySelectorAll("i"), { yPercent: 115 }, { yPercent: 0, duration: 0.45, stagger: 0.07, ease: "expo.out" }, k.t + 0.14);
+    if (look === "play") tl.to(k.b, { scale: 0, duration: 0.2, ease: "back.in(1.6)" }, k.t + k.d - 0.2); else tl.to(k.b, { clipPath: "inset(0% 0% 0% 100%)", duration: 0.26, ease: "power3.in" }, k.t + k.d - 0.26);
+  }
+  if (plan.show?.text) { tl.fromTo("#showText i", { yPercent: 115 }, { yPercent: 0, duration: 0.55, stagger: 0.09, ease: "expo.out" }, plan.show.t + 0.1); all(".ghost").forEach((g, i) => tl.fromTo(g, { x: i % 2 ? -900 : 0 }, { x: i % 2 ? -300 : -600, duration: plan.show.d, ease: "none" }, plan.show.t)); }
+  if (told) tl.fromTo("#facts b", { scale: look === "play" ? 0 : 1, y: look === "play" ? 0 : 60, opacity: 0 }, { scale: 1, y: 0, opacity: 1, duration: 0.45, stagger: 0.13, ease: pop }, plan.out + 0.45);
   all("#back .bit").forEach((b, i) => { if (look !== "vignelli") tl.fromTo(b, { y: 0, rotation: 0 }, { y: i % 2 ? 50 : -50, rotation: 25, duration: plan.total, ease: "none" }, 0); });
 
   // Scene changes.

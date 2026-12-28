@@ -1,7 +1,7 @@
 import { T } from "/words.js";
 const $ = (id) => document.getElementById(id), one = (q) => document.querySelector(q), all = (q) => [...document.querySelectorAll(q)];
 const LANGS = ["en", "hi", "te"], STYLES = ["food", "fashion", "home", "services"], LIFE = 14 * 60_000; // the machine is switched off after 15 minutes
-const MAX = { product: 30, headline: 40, closing: 60 }, SCENE = { headline: 0, product: 1, closing: 2 };
+const MAX = { product: 30, headline: 40, closing: 60, said: 480 }, SCENE = { headline: 0, product: 1, closing: 2, said: 1 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const store = { get: (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set: (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch { /* private mode */ } } };
 
@@ -36,22 +36,23 @@ for (const b of all("[data-lang]")) b.addEventListener("click", () => { lang = b
 const mine = () => words[lang];
 const clock = (s) => `0:${String(Math.round(s)).padStart(2, "0")}`;
 function write() {
-  const t = T[lang], out = $("prompt"); out.lang = lang; out.replaceChildren();
+  const t = T[lang], out = $("prompt"); out.lang = lang; out.classList.toggle("long", !!plan.said); out.replaceChildren();
   const field = (key) => {
-    const s = document.createElement("span"); s.contentEditable = "true"; s.spellcheck = false; s.setAttribute("role", "textbox"); s.dataset.blank = t.blank; s.dataset.key = key; s.textContent = mine()[key];
-    s.setAttribute("aria-label", { product: t.blank, headline: t.shuffle, closing: t.promptTip }[key]);
+    const s = document.createElement("span"); s.contentEditable = "true"; s.spellcheck = false; s.setAttribute("role", "textbox"); s.dataset.key = key; const said = key === "said"; s.dataset.blank = said ? t.noSaid : t.blank; s.textContent = said ? words.said : mine()[key]; if (said) s.lang = plan.said?.lang ?? lang;
+    s.setAttribute("aria-label", { product: t.blank, headline: t.shuffle, closing: t.promptTip, said: t.saidLabel }[key]);
     s.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); s.blur(); } });
     s.addEventListener("beforeinput", (e) => {
       const add = e.data ?? e.dataTransfer?.getData("text/plain") ?? ""; if (!e.inputType.startsWith("insert") || e.isComposing) return;
       const room = MAX[key] - [...s.textContent].length + [...String(getSelection())].length;
       if (e.inputType === "insertFromPaste") { e.preventDefault(); document.execCommand("insertText", false, [...add.replace(/\s+/g, " ")].slice(0, Math.max(0, room)).join("")); } else if ([...add].length > room) e.preventDefault();
     });
-    s.addEventListener("input", () => { if (!s.textContent.trim()) s.textContent = ""; mine()[key] = s.textContent.trim(); if (key === "product") { for (const l of LANGS) if (!plan.words[l].product && !words[l].typed) words[l].product = mine().product; mine().typed = true; } if (problem?.code === "needName") say(null); paint(); keep(); });
+    s.addEventListener("input", () => { if (!s.textContent.trim()) s.textContent = ""; if (said) { words.said = s.textContent.trim(); return keep(); } mine()[key] = s.textContent.trim(); if (key === "product") { for (const l of LANGS) if (!plan.words[l].product && !words[l].typed) words[l].product = mine().product; mine().typed = true; } if (problem?.code === "needName") say(null); paint(); keep(); });
     s.addEventListener("focus", () => { held = SCENE[key]; preview(); }); s.addEventListener("blur", () => { held = null; preview(); });
     return s;
   };
-  for (const part of (plan.voice ? t.promptVoice : t.prompt).split(/(\{\w+\})/)) {
+  for (const part of (plan.said ? t.promptSaid : plan.voice ? t.promptVoice : t.prompt).split(/(\{\w+\})/)) {
     if (part === "{product}") out.append(field("product"));
+    else if (part === "{said}") out.append(field("said"));
     else if (part === "{closing}") out.append(field("closing"));
     else if (part === "{seconds}") out.append(String(plan.seconds));
     else if (part === "{times}") { const s = document.createElement("span"); s.className = "times"; s.textContent = plan.moments.map(clock).join(", "); out.append(s); }
@@ -67,7 +68,7 @@ function write() {
   }
   // Keep the closing quote mark beside the words it belongs to.
   const sh = out.querySelector(".shuffle"), q = sh.nextSibling; if (q?.data?.startsWith("”")) { q.data = q.data.slice(1); sh.before("”"); }
-  paint();
+  $("prompt-tip").textContent = plan.said ? t.promptTipSaid : t.promptTip; paint();
 }
 function paint() {
   const w = mine(), q = (c, s) => { const e = one(c); e.textContent = s; e.lang = lang; };
@@ -163,7 +164,7 @@ async function follow() {
 }
 function learn(s) {
   plan = s.prompt; style = plan.style;
-  words = Object.fromEntries(LANGS.map((l) => [l, { product: plan.words[l].product, headline: plan.words[l].headlines[0], closing: plan.closings[l][style][0] }]));
+  words = Object.fromEntries(LANGS.map((l) => [l, { product: plan.words[l].product, headline: plan.words[l].headlines[0], closing: plan.closings[l][style][0] }])); words.said = plan.said?.text ?? "";
 }
 async function begin() {
   say(null); go("look");
@@ -177,7 +178,7 @@ async function finish(s) {
   const can = !!navigator.canShare?.({ files: [clip] }) && matchMedia("(pointer: coarse)").matches; $("share").hidden = !can; $("download").classList.toggle("also", can); status = null; go("done"); v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
 }
 $("generate").addEventListener("click", async () => {
-  const w = { ...mine(), lang, style }; if (!w.product) { one('[data-key="product"]').focus(); return say(new Oops("needName")); }
+  const w = { ...mine(), lang, style, ...(plan?.said && { said: words.said }) }; if (!w.product) { one('[data-key="product"]').focus(); return say(new Oops("needName")); }
   say(null); go("make"); work("making", "makeNote", 0);
   try {
     if (!alive()) { // the owner took their time, so start a fresh machine and carry on with their words

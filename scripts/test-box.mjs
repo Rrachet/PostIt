@@ -17,6 +17,7 @@ try {
   for (const end = Date.now() + 6 * 60_000; Date.now() < end; await wait(1000)) {
     const s = await (await fetch(`${at}status`)).json();
     if (s.state === "prompt" && !s.prompt.voice) throw new Error("The voice in the test video was not heard");
+    if (s.state === "prompt" && !/country/i.test(s.prompt.said?.text ?? "")) throw new Error(`The words in the test video were not understood: ${JSON.stringify(s.prompt.said)}`);
     if (s.state === "prompt") await post("make", { lang: "te", product: "Test product", headline: s.prompt.words.te.headlines[0], closing: s.prompt.closings.te[s.prompt.style][0] });
     if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000; break; }
     if (s.state === "failed" || s.state === "refused") throw new Error(s.error);

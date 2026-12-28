@@ -1,9 +1,10 @@
 // Gets the owner's photo, video and voice ready for the reel.
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
 import sharp from "sharp";
 import { config } from "./config.ts";
 import { LOCAL, run, tone, type VideoInfo } from "./media.ts";
+import { facts, lines, type Fact, type Said } from "./words.ts";
 
 /** free: the whole product stands on its own. stand: it runs off the bottom edge. frame: it runs off other edges, so it is shown in a window. photo: no clean cut-out, so the tidied photo is used. */
 export type Product = { file: string; kind: "free" | "stand" | "frame" | "photo"; ratio: number };
@@ -88,7 +89,7 @@ export async function findSpeech(video: string, dir: string): Promise<Speech> {
   const pcm = join(dir, "speech.f32");
   try {
     await run("ffmpeg", ["-v", "error", "-y", ...LOCAL, "-i", video, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-af", "highpass=f=80,dynaudnorm=g=15", "-f", "f32le", pcm], { timeout: 30_000 });
-    const { readFileSync } = await import("node:fs"); const b = readFileSync(pcm), a = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~3)));
+    const b = readFileSync(pcm), a = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + (b.byteLength & ~3)));
     const { tf, model } = await loadVad(), sr = new tf.Tensor("int64", [16000n], []), p: number[] = [];
     let state = new tf.Tensor("float32", new Float32Array(256), [2, 1, 128]);
     for (let i = 0; i + 512 <= a.length; i += 512) { const o = await model({ input: new tf.Tensor("float32", a.slice(i, i + 512), [1, 512]), sr, state }); state = o.stateN; p.push(o.output.data[0]); }
@@ -96,18 +97,46 @@ export async function findSpeech(video: string, dir: string): Promise<Speech> {
   } catch (e) { if (!/matches no streams/.test((e as Error).message)) console.error("[studio] speech:", (e as Error).message); return null; }
 }
 
-export type Plan = { total: number; hook: number; out: number; show: { t: number; d: number } | null; clips: { t: number; d: number; from: number }[]; voice: { t: number; from: number; d: number } | null };
+/** Writes down what is said in the video. The reel can still be made without it, so a failure only means no subtitles. */
+export async function hearWords(speech: Speech, dir: string): Promise<Said | null> {
+  if (!speech) return null; const dest = join(dir, "said.json"); rmSync(dest, { force: true });
+  try {
+    await run(process.execPath, ["--disable-warning=ExperimentalWarning", resolve(import.meta.dirname, "transcribe.ts"), join(dir, "speech.f32"), String(speech.from), String(speech.to), dest], { timeout: 60_000 });
+    const said: Said = JSON.parse(readFileSync(dest, "utf8")); return said.words.length > 1 ? said : null;
+  } catch (e) { console.error("[studio] words:", (e as Error).message); return null; }
+}
+
+type Clip = { t: number; d: number; from: number };
+export type Line = { t: number; d: number; words: { w: string; t: number; hot: boolean }[] };
+/** big: facts shown large as they are spoken. lines: subtitles. facts: what the last scene repeats. */
+export type Plan = { total: number; hook: number; out: number; show: { t: number; d: number; text?: string } | null; clips: Clip[]; voice: { t: number; from: number; d: number } | null; big: { t: number; d: number; text: string }[]; lines: Line[]; facts: string[]; said: string };
 const r2 = (n: number) => Math.round(n * 30) / 30; // whole frames
-/** Lays out the reel. With a voice, the video runs in step with it from start to end. Without one, it cuts between the best shots. */
-export function planReel(duration: number, speech: Speech, moments: number[]): Plan {
+/** Lays out the reel. With a voice, the video runs in step with it from start to end, and the scenes follow what is said. Without one, it cuts between the best shots. */
+export function planReel(duration: number, speech: Speech, moments: number[], said: Said | null = null): Plan {
   if (speech) {
-    const from = r2(Math.max(0, speech.from - 0.2)), d = r2(Math.min(duration, speech.to + 0.4) - from), start = 0.4, end = r2(start + d), hook = r2(Math.min(2.2, start + d * 0.4));
-    const at = (t: number, d: number) => ({ t: r2(t), d: r2(d), from: r2(from + t - start) }), body = end - hook;
-    const show = body > 7 ? { t: r2(hook + body * 0.55), d: 2.4 } : null;
-    return { total: r2(end + 3.2), hook, out: end, show, voice: { t: start, from, d }, clips: show ? [at(hook, show.t - hook), at(show.t + show.d, end - show.t - show.d)] : [at(hook, body)] };
+    const from = r2(Math.max(0, speech.from - 0.2)), d = r2(Math.min(duration, speech.to + 0.4) - from), start = 0.4, end = r2(start + d), hook = r2(Math.min(said ? 1.8 : 2.2, start + d * 0.4));
+    const at = (t: number, d: number) => ({ t: r2(t), d: r2(d), from: r2(from + t - start) }), body = end - hook, when = (s: number) => s - from + start, len = 2.4;
+    const known = said ? facts(said.words) : [], best = [...known].sort((a, b) => b.score - a.score);
+    // The product comes back on screen as the strongest fact is spoken.
+    const star = best.find((f) => when(f.s) - 0.15 >= hook + 1.2 && when(f.s) - 0.15 + len <= end - 0.8);
+    const show = star ? { t: r2(when(star.s) - 0.15), d: len, text: star.text } : body > 7 ? { t: r2(hook + body * 0.55), d: len } : null;
+    const clips = show ? [at(hook, show.t - hook), at(show.t + show.d, end - show.t - show.d)] : [at(hook, body)], big: Plan["big"] = [];
+    for (const f of known) {
+      if (f === star) continue;
+      for (const c of clips) {
+        const t = r2(Math.max(when(f.s) - 0.1, c.t + 0.25, big.length ? big.at(-1)!.t + big.at(-1)!.d + 0.1 : 0)), stop = r2(Math.min(t + 2.3, c.t + c.d - 0.1));
+        if (when(f.s) < c.t + c.d - 0.3 && t - when(f.s) < 1.6 && stop - t >= 1) { big.push({ t, d: r2(stop - t), text: f.text }); break; }
+      }
+    }
+    const inFact = (s: number) => known.some((f: Fact) => s >= f.s - 0.01 && s < f.e), rows = said ? lines(said.words) : [];
+    const text = rows.map((l, i): Line => {
+      const t = r2(Math.max(0, when(l[0].s) - 0.06)), next = i + 1 < rows.length ? r2(Math.max(0, when(rows[i + 1][0].s) - 0.06)) : end, stop = Math.min(next, when(l.at(-1)!.e) + 0.5, end);
+      return { t, d: r2(Math.max(0.2, stop - t)), words: l.map((x) => ({ w: x.w, t: Math.max(t, when(x.s) - 0.04), hot: inFact(x.s) })) };
+    }).filter((l) => l.t < end - 0.1);
+    return { total: r2(end + 3.2), hook, out: end, show, voice: { t: start, from, d }, clips, big, lines: text, facts: known.filter((f) => best.slice(0, 3).includes(f)).map((f) => f.text), said: said?.lang ?? "" };
   }
   const hook = 2, show = { t: 6, d: 2 }, clip = (t: number, i: number) => ({ t, d: 2, from: Math.max(0, Math.min(moments[i], duration - 2.05)) });
-  return { total: 15.5, hook, show, out: 12, voice: null, clips: [clip(2, 0), clip(4, 1), clip(8, 2), clip(10, 3)] };
+  return { total: 15.5, hook, show, out: 12, voice: null, clips: [clip(2, 0), clip(4, 1), clip(8, 2), clip(10, 3)], big: [], lines: [], facts: [], said: "" };
 }
 
 /** Mixes the reel's sound: the owner's voice, cleaned and made louder, over music that drops while they talk. */
