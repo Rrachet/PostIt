@@ -30,7 +30,7 @@ async function fetchModels() {
 }
 
 // Whisper mixes up neighbouring languages, so its guess is read as the nearest of our three.
-const NEAR: Record<string, Lang> = { hi: "hi", ur: "hi", mr: "hi", ne: "hi", pa: "hi", sd: "hi", gu: "hi", sa: "hi", bn: "hi", te: "te", kn: "te", ta: "te", ml: "te", si: "te" };
+const NEAR: Record<string, Lang> = { en: "en", hi: "hi", ur: "hi", mr: "hi", ne: "hi", pa: "hi", sd: "hi", gu: "hi", sa: "hi", bn: "hi", te: "te", kn: "te", ta: "te", ml: "te", si: "te" };
 
 await fetchModels();
 const [pcm, from, to, dest] = process.argv.slice(2);
@@ -39,7 +39,9 @@ if (pcm) {
   const start = Math.max(0, Number(from) - 0.3), samples = all.slice(Math.round(start * 16000), Math.round((Number(to) + 0.4) * 16000)), common = { numThreads: 4, provider: "cpu", debug: 0 };
   const hear = (r: any, s: Float32Array) => { const st = r.createStream(); st.acceptWaveform({ sampleRate: 16000, samples: s }); return st; };
   const w = at("whisper-multilingual-swift/"), ear = new sherpa.SpokenLanguageIdentification({ whisper: { encoder: `${w}encoder.int8.onnx`, decoder: `${w}decoder.int8.onnx` }, ...common });
-  const guess: string = ear.compute(hear(ear, samples.slice(0, 16000 * 12))), lang: Lang = NEAR[guess] ?? "en";
+  // Another language gets no subtitles, because writing it down as one of ours gives nonsense. It is only ruled out when two different parts of the talk agree.
+  const half = Math.max(0, samples.length - 16000 * 8), guess = (s: Float32Array): Lang | undefined => NEAR[ear.compute(hear(ear, s))], lang = guess(samples.slice(0, 16000 * 12)) ?? guess(samples.slice(half));
+  if (!lang) { writeFileSync(dest, JSON.stringify({ lang: "en", words: [] } satisfies Said)); process.exit(0); }
   const r = new sherpa.OfflineRecognizer({ featConfig: { sampleRate: 16000, featureDim: 80 }, modelConfig: { nemoCtc: { model: at(`${lang}/model.int8.onnx`) }, tokens: at(lang === "en" ? "en/tokens.txt" : "tokens.txt"), ...common } });
   const st = hear(r, samples); r.decode(st); const { tokens, timestamps } = r.getResult(st);
   writeFileSync(dest, JSON.stringify({ lang, words: mend(withFigures(joinPieces(tokens, timestamps, start), lang)) } satisfies Said));

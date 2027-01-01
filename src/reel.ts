@@ -64,14 +64,14 @@ export async function compose(dir: string, r: Reel) {
   const [colour, people] = await Promise.all([tint(r.shot.file), cutPerson(r.refined, behind.map((s) => ({ from: src(s.t), d: s.d + 0.1 })), r.shape, dir), pieces(r, dir),
     mixSound(r.voice, join(TEMPLATE, "music", `${r.music}.m4a`), p, join(dir, "media/sound.m4a")),
     run("ffmpeg", ["-v", "error", "-y", "-ss", n(p.clips[0].from + 1), "-i", r.refined, "-frames:v", "1", "-vf", "scale=108:192:force_original_aspect_ratio=increase,crop=108:192,gblur=sigma=7,scale=1080:1920:flags=bicubic,eq=brightness=-0.12:saturation=1.2", "-q:v", "3", join(dir, "media/back.jpg")])]);
-  copyFileSync(r.refined, join(dir, "media/video.mp4"));
+  copyFileSync(r.refined, join(dir, "media/video.mp4")); const details = r.shot.details ?? []; details.forEach((f, i) => copyFileSync(f, join(dir, `media/detail${i}.jpg`)));
   const video = (cls: string, file: string, t: number, d: number, track: number, from = 0) => `<video id="${cls}${track}-${n(t).replace(".", "_")}" class="${cls} clip" src="${file}" muted playsinline data-start="${n(t)}" data-duration="${n(d)}" data-media-start="${n(from)}" data-track-index="${track}"></video>`;
   const html = readFileSync(join(TEMPLATE, "reel.html"), "utf8").replace("/*FONTS*/", () => readFileSync(join(TEMPLATE, "fonts.css"), "utf8") + readFileSync(join(TEMPLATE, "reel-fonts.css"), "utf8")).replaceAll("/*TOTAL*/16", n(p.total))
     .replace("<!--CLIPS-->", () => p.clips.map((c) => video("take", "media/video.mp4", c.t, c.d, 0, c.from)).join("")).replace("<!--PEOPLE-->", () => people.map((f, i) => video("who", (renameSync(f, join(dir, `media/p${i}.webm`)), `media/p${i}.webm`), behind[i].t, behind[i].d, 1)).join(""))
     .replace("<!--COMPONENTS-->", () => [effect("shimmer-sweep"), look === "studio" ? effect("grain-overlay") : ""].join("\n"));
   writeFileSync(join(dir, "index.html"), html);
   if (!people.length) for (const s of shots) s.who = false;
-  writeFileSync(join(dir, "vars.json"), JSON.stringify({ look, flip: r.flip, lang: r.lang, headline: r.headline, product: r.product, closing: r.closing, kind: r.shot.kind, plan: JSON.stringify({ ...p, shots, cams, ratio: r.shot.ratio, shape: r.shape, tint: colour }) }));
+  writeFileSync(join(dir, "vars.json"), JSON.stringify({ look, flip: r.flip, lang: r.lang, headline: r.headline, product: r.product, closing: r.closing, kind: r.shot.kind, plan: JSON.stringify({ ...p, shots, cams, ratio: r.shot.ratio, details: details.length, shape: r.shape, tint: colour }) }));
 }
 
 export async function makeReel(dir: string, r: Reel, out: string, onProgress?: (p: number) => void) {
@@ -80,7 +80,7 @@ export async function makeReel(dir: string, r: Reel, out: string, onProgress?: (
   await hyperframes(dir, ["render", ".", "-o", tmp, "--variables-file", "vars.json", "--strict-variables", "--fps", "30", "--video-bitrate", "14M"], (s) => { const m = [...s.matchAll(/(\d{1,3})\s?%/g)].pop(); if (m) onProgress?.(Math.min(99, Number(m[1]))); });
   const j = JSON.parse(await run("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", tmp])), v = j.streams.find((s: any) => s.codec_type === "video"), a = j.streams.find((s: any) => s.codec_type === "audio");
   if (!v || v.width !== 1080 || v.height !== 1920 || !a || Math.abs(Number(j.format.duration) - r.plan.total) > 0.25) throw new Error(`The finished file failed its check: ${v?.width}x${v?.height}, ${j.format.duration}s, sound ${!!a}`);
-  // Copy, then swap into place, so nobody can open a half-written reel.
-  copyFileSync(tmp, `${out}.part`); renameSync(`${out}.part`, out);
+  // Instagram wants the index at the front, no edit lists, and 128 kbps sound. Made beside the old one and then swapped, so nobody can open a half-written reel.
+  await run("ffmpeg", ["-v", "error", "-y", "-i", tmp, "-map", "0:v:0", "-map", "0:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-use_editlist", "0", "-movflags", "+faststart+negative_cts_offsets", "-f", "mp4", `${out}.part`], { timeout: 30_000 }); renameSync(`${out}.part`, out);
   return statSync(out).size;
 }

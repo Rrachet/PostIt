@@ -57,7 +57,7 @@ export const ITEMS: Item[] = Object.entries(GROUPS).flatMap(([group, g]) => g.it
 
 // The last line of the reel, which asks people to act. Owners can change it.
 export const CLOSINGS: Record<Lang, Record<Style, string[]>> = {
-  en: { food: ["Order today", "Come and taste it"], fashion: ["Come and try it on", "Order today"], home: ["Come and see it today", "Order today"], services: ["Book your spot today", "Come and see us"] },
-  hi: { food: ["आज ही मँगवाइए", "आइए, चखकर देखिए"], fashion: ["आइए, पहनकर देखिए", "आज ही मँगवाइए"], home: ["आज ही आकर देखिए", "आज ही मँगवाइए"], services: ["आज ही बुक कीजिए", "आज ही आइए"] },
-  te: { food: ["ఈరోజే ఆర్డర్ చేయండి", "వచ్చి రుచి చూడండి"], fashion: ["వచ్చి వేసుకుని చూడండి", "ఈరోజే ఆర్డర్ చేయండి"], home: ["ఈరోజే వచ్చి చూడండి", "ఈరోజే ఆర్డర్ చేయండి"], services: ["ఈరోజే బుక్ చేసుకోండి", "ఈరోజే రండి"] },
+  en: { food: ["Message us to order", "Come and taste it"], fashion: ["Message us to order", "Come and try it on"], home: ["Message us to order", "Come and see it today"], services: ["Message us to book", "Come and see us"] },
+  hi: { food: ["ऑर्डर के लिए मैसेज कीजिए", "आइए, चखकर देखिए"], fashion: ["ऑर्डर के लिए मैसेज कीजिए", "आइए, पहनकर देखिए"], home: ["ऑर्डर के लिए मैसेज कीजिए", "आज ही आकर देखिए"], services: ["बुकिंग के लिए मैसेज कीजिए", "आज ही आइए"] },
+  te: { food: ["ఆర్డర్ కోసం మెసేజ్ చేయండి", "వచ్చి రుచి చూడండి"], fashion: ["ఆర్డర్ కోసం మెసేజ్ చేయండి", "వచ్చి వేసుకుని చూడండి"], home: ["ఆర్డర్ కోసం మెసేజ్ చేయండి", "ఈరోజే వచ్చి చూడండి"], services: ["బుకింగ్ కోసం మెసేజ్ చేయండి", "ఈరోజే రండి"] },
 };

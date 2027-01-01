@@ -11,10 +11,11 @@ import type { Understanding } from "./understand.ts";
 import { STYLES, TRACKS, type Style } from "./render.ts";
 import { planReel } from "./plan.ts";
 import { LOOK, makeReel } from "./reel.ts";
-import { cleanVoice, findFaces, findSpeech, hearWords, placeFaces, productShot, refineVideo, shapeOf, type Face, type Product, type Shape, type Speech } from "./studio.ts";
+import { caption, cover, problems } from "./instagram.ts";
+import { cleanVoice, findFaces, findSpeech, hearWords, joinVoice, keepTalk, moved, placeFaces, productShot, refineVideo, shapeOf, tighten, type Face, type Keep, type Product, type Shape, type Speech } from "./studio.ts";
 import { CLOSINGS, LANGS, type Lang } from "./catalogue.ts";
 import { refusal, tidy } from "./text.ts";
-import { retime, spell, type Said } from "./words.ts";
+import { hook, retime, spell, type Said } from "./words.ts";
 
 const KEY = process.env.BOX_KEY ?? "";
 if (!/^[\w-]{20,}$/.test(KEY)) throw new Error("BOX_KEY is missing");
@@ -24,7 +25,7 @@ const at = (f: string) => join(dir, f);
 
 type State = "waiting" | "looking" | "prompt" | "making" | "ready" | "failed" | "refused";
 const job = { state: "waiting" as State, step: "", progress: 0, error: "", fault: "", got: { photo: false, video: false }, looks: 0, made: 0 };
-type Studio = { shot: Product; shape: Shape; faces: Face[]; voice: string | null };
+type Studio = { shot: Product; shape: Shape; faces: Face[]; voice: string | null; keep: Keep | null };
 let info: VideoInfo | null = null, ai: Understanding | null = null, reel: Record<string, unknown> | null = null;
 let speech: Speech = null, said: Said | null = null, studio: Promise<Studio> | null = null;
 
@@ -52,16 +53,22 @@ async function look() {
     if (!pics.length) throw new UserError("We couldn't read that video. Record it again and add the new one.");
     job.step = "words"; const [seen, heard] = await Promise.all([study(at("photo.jpg"), pics, info.duration, Date.now() % 997), findSpeech(at("video.raw"), dir).then(async (s) => ({ s, words: await hearWords(s, dir) }))]);
     if (!seen.allowed) { job.state = "refused"; job.error = refusal(seen.reason); return; }
-    ai = seen; speech = heard.s; said = heard.words?.lang === "en" ? { lang: "en", words: spell(heard.words.words, seen.words.en.product) } : heard.words; job.state = "prompt";
+    ai = seen; speech = heard.s; said = heard.words?.lang === "en" ? { lang: "en", words: spell(heard.words.words, seen.words.en.product) } : heard.words;
+    // The owner's own best line opens the reel, in the language it was said in. It can be changed in the prompt.
+    const line = said && hook(said.words); if (line) ai.words[said!.lang].headlines = [line, ...ai.words[said!.lang].headlines];
+    job.state = "prompt";
     // The slow work starts while the owner reads the prompt. One after the other, because the cut-out needs most of the memory.
     const v = info; studio = (async () => {
-      const shot = await productShot(at("photo.jpg"), dir), voice = speech ? await cleanVoice(at("video.raw"), dir) : null, found = await findFaces(at("video.raw"), dir), shape = shapeOf(v, found);
-      await refineVideo(at("video.raw"), v, dir, at("refined.mp4"), shape); return { shot, voice, shape, faces: placeFaces(found, v, shape) };
+      const shot = await productShot(at("photo.jpg"), dir, seen.style === "fashion" || !seen.confident), found = await findFaces(at("video.raw"), dir), shape = shapeOf(v, found);
+      let voice = speech ? await cleanVoice(at("video.raw"), dir) : null, keep = voice ? pauses() : null; const short = keep && await joinVoice(voice!, keep, dir); if (short) voice = short; else keep = null;
+      await refineVideo(at("video.raw"), v, dir, at("refined.mp4"), shape, keep); const k = keep;
+      return { shot, voice, shape, keep, faces: placeFaces(k ? found.filter((f) => k.some((p) => f.t >= p.from && f.t <= p.to)).map((f) => ({ ...f, t: moved(k, f.t) })) : found, v, shape) };
     })();
     studio.catch((e) => console.error("[box] studio:", e));
   } catch (e) { fail(e); }
 }
 
+const pauses = () => keepTalk(speech, said?.words ?? [], info!.duration);
 /** The prompt as the owner left it. */
 function read(b: any) {
   const lang: Lang = LANGS.includes(b.lang) ? b.lang : "en", style: Style = STYLES.includes(b.style) ? b.style : ai!.style;
@@ -78,9 +85,13 @@ async function make({ spoken, ...w }: ReturnType<typeof read>) {
     job.step = "studio"; const tick = setInterval(late, 1000); let ready: Studio;
     try { ready = await studio!; } finally { clearInterval(tick); }
     job.step = "reel"; const from = job.progress;
-    await makeReel(at("work"), { ...w, ...ready, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], refined: at("refined.mp4"),
-      plan: planReel(info!.duration, ready.voice ? speech : null, ai!.moments, ready.voice ? spoken : null, LOOK[w.style], w) }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
-    reel = { ...w, version: job.made, caption: [w.headline, w.product, w.closing].join("\n") };
+    const v = tighten(ready.keep, { duration: info!.duration, speech: ready.voice ? speech : null, said: ready.voice ? spoken : null });
+    const plan = planReel(v.duration, v.speech, ai!.moments, v.said, LOOK[w.style], w, { joins: v.joins, detail: !!ready.shot.details?.length });
+    await makeReel(at("work"), { ...w, ...ready, flip: n % 2, music: TRACKS[w.style][n % TRACKS[w.style].length], refined: at("refined.mp4"), plan }, at("reel.mp4"), (p) => { job.progress = Math.max(job.progress, Math.round(from + (100 - from) * p / 100)); });
+    // The reel is finished by now, so a problem with the cover is only noted.
+    let picture = true; try { await cover(at("reel.mp4"), Math.min(1.3, plan.shots[0].d - 0.15), at("cover.jpg")); } catch (e) { picture = false; console.error("[box] cover:", (e as Error).message); }
+    const bad = await problems(at("reel.mp4")).catch((e) => [(e as Error).message]); if (bad.length) console.error("[box] instagram:", bad.join(", "));
+    reel = { ...w, version: job.made, caption: caption(w, plan.facts), instagram: { ok: !bad.length, cover: picture ? "cover.jpg" : null } };
     job.state = "ready";
   } catch (e) { fail(e); }
 }
@@ -95,6 +106,8 @@ async function save(req: IncomingMessage, kind: "photo" | "video") {
   job.got[kind] = true; ai = null; reel = null;
 }
 
+/** About how long the reel will be, for the prompt. */
+const length = () => { const v = tighten(pauses(), { duration: info!.duration, speech, said }); return planReel(v.duration, v.speech, ai!.moments, v.said, LOOK[ai!.style], { headline: "", product: "" }, { joins: v.joins }).total; };
 const send = (res: ServerResponse, code: number, body: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(body)); };
 const file = (res: ServerResponse, name: string, type: string) => { res.writeHead(200, { "content-type": type, "content-length": statSync(at(name)).size, "cache-control": "no-store" }); createReadStream(at(name)).pipe(res); };
 const busy = () => job.state === "looking" || job.state === "making";
@@ -108,9 +121,10 @@ createServer(async (req, res) => {
   try {
     if (req.method === "GET" && what === "status") return send(res, 200, {
       state: job.state, step: job.step, progress: job.progress, error: job.error, fault: job.fault, reel: job.state === "ready" ? reel : null,
-      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, said: said ? { lang: said.lang, text: said.words.map((x) => x.w).join(" ") } : null, seconds: Math.round(planReel(info!.duration, speech, ai.moments, said, LOOK[ai.style], { headline: "", product: "" }).total) },
+      prompt: ai && { words: ai.words, style: ai.style, closings: CLOSINGS, moments: ai.moments, voice: !!speech, said: said ? { lang: said.lang, text: said.words.map((x) => x.w).join(" ") } : null, seconds: Math.round(length()) },
     });
     if (req.method === "GET" && what === "reel.mp4" && job.state === "ready") return file(res, "reel.mp4", "video/mp4");
+    if (req.method === "GET" && what === "cover.jpg" && job.state === "ready" && (reel as any)?.instagram.cover) return file(res, "cover.jpg", "image/jpeg");
     if (req.method === "GET" && what === "photo.jpg" && ai) return file(res, "photo.jpg", "image/jpeg");
     if (busy()) return send(res, 409, { error: "Your reel is already being made." });
     if (req.method === "PUT" && (what === "photo" || what === "video")) { await save(req, what); return send(res, 200, {}); }

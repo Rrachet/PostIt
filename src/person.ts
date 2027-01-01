@@ -35,7 +35,9 @@ async function faces(video: string, dest: string) {
   const model = await load("faces"), S = 640, found: { t: number; x: number; y: number; w: number; h: number; p: number }[] = []; let i = 0;
   const j = JSON.parse(await run("ffprobe", ["-v", "error", ...LOCAL, "-select_streams", "v:0", "-show_streams", "-of", "json", video])).streams[0], turn = Math.abs(Number(j.side_data_list?.find((d: any) => d.rotation !== undefined)?.rotation ?? 0)) % 180 === 90;
   const [W, H] = turn ? [j.height, j.width] : [j.width, j.height], k = S / Math.max(W, H), w = Math.round(W * k), h = Math.round(H * k);
-  for await (const f of frames([...LOCAL, "-i", video, "-an", "-vf", `fps=4,scale=${w}:${h},pad=${S}:${S}:0:0`, "-pix_fmt", "bgr24"], S * S * 3)) {
+  // A photo has no length of its own, so it is shown for one frame.
+  const still = ["png", "mjpeg"].includes(j.codec_name) && !(Number(j.nb_frames) > 1);
+  for await (const f of frames([...(still ? ["-loop", "1", "-t", "0.25"] : []), ...LOCAL, "-i", video, "-an", "-vf", `fps=4,scale=${w}:${h},pad=${S}:${S}:0:0`, "-pix_fmt", "bgr24"], S * S * 3)) {
     const x = new Float32Array(3 * S * S); for (let p = 0; p < S * S; p++) for (let c = 0; c < 3; c++) x[c * S * S + p] = f[p * 3 + c];
     const o = await model.run({ input: new ort.Tensor("float32", x, [1, 3, S, S]) }); let best: (typeof found)[number] | null = null, top = 0;
     for (const s of [8, 16, 32]) {

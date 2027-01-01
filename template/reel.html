@@ -35,7 +35,7 @@
   .bit { position: absolute; } .orb { position: absolute; border-radius: 50%; } .arrow { position: absolute; overflow: visible; } .arrow path { fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
 
   /* Subtitles */
-  .cap { position: absolute; left: 60px; width: 960px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; visibility: hidden; transform: translateY(-50%); } .cap span { display: inline-block; white-space: nowrap; }
+  .cap { position: absolute; left: 120px; width: 840px; display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; visibility: hidden; transform: translateY(-50%); } .cap span { display: inline-block; white-space: nowrap; }
 
   /* Spotlight: huge glowing words behind the head */
   .l-spotlight { --acc: #ffe04a; --glow: #ffb80088; } .l-spotlight.flip { --acc: #ffb347; --glow: #ff6a0088; }
@@ -137,7 +137,7 @@
   const S = plan.shape, card = S.h < 1920; for (const w of [$("win"), $("win2")]) { w.style.top = S.top + "px"; w.style.height = S.h + "px"; } if (!card) $("backdrop").remove(); else $("shade").style.display = "none";
   const camEls = [...document.querySelectorAll(".cam")], shotAt = (t) => plan.shots.find((x) => t >= x.t - 0.01 && t < x.t + x.d - 0.01), sideOf = (f) => (f && f.x + f.w / 2 > 560 ? -1 : 1);
   plan.cams.forEach((c, i) => {
-    const next = plan.cams[i + 1]?.t ?? plan.out + 0.3, shot = shotAt(c.t), f = c.face, fx = f ? f.x + f.w / 2 : 540, fy = f ? f.y + f.h / 2 - S.top : S.h * 0.46, push = shot?.kind === "hero" ? 1 : 1.05;
+    const next = plan.cams[i + 1]?.t ?? plan.out + 0.3, shot = shotAt(c.t), f = c.face, fx = f ? f.x + f.w / 2 : 540, fy = f ? f.y + f.h / 2 - S.top : S.h * 0.46, push = shot?.kind === "hero" || shot?.kind === "detail" ? 1 : 1.05;
     const at = (z) => { let x = fx * (1 - z), y = fy * (1 - z); if (shot?.kind === "beside") x = sideOf(f) > 0 ? 1080 * (1 - z) : 0; if (shot?.kind === "split") y = clamp(470 - fy * z, 1080 - S.h * z, 0); return { scale: z, x, y }; };
     const lead = shot ? 0 : 0.16; if (lead && i && look !== "studio") tl.fromTo(camEls, at(c.z * 1.07), { ...at(c.z), duration: lead, ease: "power2.out", immediateRender: false }, c.t); else if (lead) tl.set(camEls, at(c.z), c.t);
     tl.fromTo(camEls, at(c.z), { ...at(c.z * push), duration: Math.max(0.05, next - c.t - lead - 0.001), ease: "none", immediateRender: i === 0 }, c.t + lead);
@@ -149,40 +149,46 @@
   for (const x of plan.shots) {
     const { t, d, face: f } = x, chin = f ? f.y + f.h : 0;
     if (x.kind === "open" || x.kind === "behind") {
-      const words = x.text, cls = x.kind === "open" ? typed : spoken, [y, hh] = x.who ? [110, x.top - 110 + (words.length < 9 ? 70 : 28)] : f && x.top < 340 && x.kind === "behind" ? [chin + 60, 330] : f ? [clamp(chin + 40, 200, 860), 300] : [170, 420];
+      const words = x.text, cls = x.kind === "open" ? typed : spoken, [y, hh] = x.who ? [110, x.top - 110 + (words.length < 9 ? 70 : 28)] : f && x.top < 340 && x.kind === "behind" ? [chin + 60, 330] : f ? [clamp(chin + 40, 200, 860), 300] : [250, 420];
       const T = text(x.who ? $("behind") : $("front"), `${BIG} over ${cls}`, words, [40, y, 1000, hh], look === "kinetic" ? 230 : 560, x.who ? "flex-end" : "center"); only(T, t, d); speak(T, t, x.kind === "open"); tl.fromTo(T, { scale: 1 }, { scale: 1.035, duration: d, ease: "none" }, t);
     }
     if (x.kind === "open") {
       // The product stays below the chin, so it never covers a face.
-      const g = el("full", $("front")), room = v.kind === "stand" ? clamp(1890 - chin, 420, 820) : clamp(1640 - chin, 330, 540); side = v.kind !== "stand" && 1640 - chin < 330 ? sideOf(f) : 0, cx = 540 + side * 310; only(g, t, d); const p = product(g, cx, 1670 - room / 2, 660, room, { floor: true }); lift(p, t, d); tl.fromTo(p.querySelector(".pose"), { scale: 0.84, rotation: look === "sticker" ? -10 : -5 }, { scale: 1, rotation: look === "sticker" ? -3 : 0, duration: 0.6, ease: "back.out(2.4)" }, t);
+      const g = el("full", $("front")), room = v.kind === "stand" ? clamp(1890 - chin, 420, 820) : clamp(1560 - chin, 330, 560); side = v.kind !== "stand" && 1560 - chin < 330 ? sideOf(f) : 0, cx = 540 + side * 290; only(g, t, d); const p = product(g, cx, 1590 - room / 2, 660, room, { floor: true }); lift(p, t, d); tl.fromTo(p.querySelector(".pose"), { scale: 0.84, rotation: look === "sticker" ? -10 : -5 }, { scale: 1, rotation: look === "sticker" ? -3 : 0, duration: 0.6, ease: "back.out(2.4)" }, t);
       // The very first frame is what many apps use as the cover, so the product is already there.
-      const name = tag(g, `${SUB} ${typed}`, v.product, cx, v.kind === "stand" ? 1610 : 1712, look === "studio" ? 84 : 60); tl.fromTo(name, { scale: 0 }, { scale: 1, rotation: look === "sticker" ? -3 : 0, duration: 0.4, ease: "back.out(1.8)" }, t + 0.5);
+      const name = tag(g, `${SUB} ${typed}`, v.product, clamp(cx, 360, 660), 1465, look === "studio" ? 84 : 60, side ? 480 : 760); tl.fromTo(name, { scale: 0 }, { scale: 1, rotation: look === "sticker" ? -3 : 0, duration: 0.4, ease: "back.out(1.8)" }, t + 0.5);
     }
     if (x.kind === "beside") {
-      const g = el("full", $("front")), side = sideOf(f), cx = side > 0 ? 810 : 270, cy = clamp(f ? chin + 250 : 960, 860, 1060); only(g, t, d); const p = product(g, cx, cy, 520, 500); lift(p, t, d, 1, 1.08); arrive(p, t, side);
-      const label = same(x.text, v.product) ? typed : spoken, L = tag(g, `${look === "kinetic" ? "wide" : look === "spotlight" ? "big" : look === "sticker" ? "chunk" : "big"} ${label}`, x.text, cx, cy + 300, look === "kinetic" ? 60 : 82, 500); if (look === "spotlight") Object.assign(L.style, { color: "#171200", textShadow: "none" });
+      const g = el("full", $("front")), side = sideOf(f), cx = side > 0 ? 720 : 290, cy = clamp(f ? chin + 250 : 960, 860, 1060); only(g, t, d); const p = product(g, cx, cy, 520, 500); lift(p, t, d, 1, 1.08); arrive(p, t, side);
+      const label = same(x.text, v.product) ? typed : spoken, L = tag(g, `${look === "kinetic" ? "wide" : look === "spotlight" ? "big" : look === "sticker" ? "chunk" : "big"} ${label}`, x.text, cx, cy + 300, look === "kinetic" ? 60 : 82, 470); if (look === "spotlight") Object.assign(L.style, { color: "#171200", textShadow: "none" });
       tl.fromTo(L, { scale: 0 }, { scale: 1, rotation: look === "sticker" ? side * 3 : 0, duration: 0.36, ease: "back.out(2)" }, t + 0.22); if (look === "studio" || look === "kinetic") arrow(g, t + 0.45, side > 0 ? cx - 350 : cx + 190, cy + 130, 150, side < 0).style.color = "#fff";
       tl.to(g, { x: side * 640, duration: 0.2, ease: "power3.in" }, t + d - 0.2);
     }
     if (x.kind === "hero") {
-      const g = el("full", $("front")); only(g, t, d); cuts.push([t, "in"], [t + d, "out"]); const cy = look === "kinetic" ? 1290 : 1130, st = stage(g, t, d, cy), own = same(x.text, v.product), cls = own ? typed : spoken;
+      const g = el("full", $("front")); only(g, t, d); cuts.push([t, "in"], [t + d, "out"]); const cy = look === "kinetic" ? 1110 : 1060, st = stage(g, t, d, cy), own = same(x.text, v.product), cls = own ? typed : spoken;
       copies(st, t, d, [[-60, 520, 300, 0], [860, 690, 230, 0], [80, 1430, 210, 0], [780, 1480, 420, 1], [-170, 1010, 380, 1]]);
       if (!own) { const sub = text(st, `${SUB} ${typed}`, v.product, [90, 190, 900, 110], look === "kinetic" ? 74 : 92); tl.fromTo(sub, { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" }, t + 0.3); }
       const T = text(st, `${BIG} ${cls}`, x.text, [50, own ? 200 : 310, 980, own ? 470 : 380], look === "kinetic" ? 190 : 470); speak(T, t + 0.1); tl.fromTo(T, { scale: 1 }, { scale: 1.05, duration: d, ease: "none" }, t);
-      const p = product(st, 540, cy, look === "kinetic" ? 900 : 860, look === "kinetic" ? 1000 : 800, { floor: true }); lift(p, t, d, 1, 1.1); arrive(p, t + 0.06);
+      const p = product(st, 540, cy, look === "kinetic" ? 860 : 820, look === "kinetic" ? 670 : 680, { floor: true }); lift(p, t, d, 1, 1.06); arrive(p, t + 0.06);
+    }
+    if (x.kind === "detail") {
+      // The camera glides over the texture, edge to edge. Two close-ups share the time, moving in opposite ways.
+      const g = el("full", $("front"), { background: "#000" }), k = Math.max(1, plan.details); only(g, t, d);
+      for (let i = 0; i < 2; i++) { const e = el("full", g, { backgroundImage: `url(media/detail${i % k}.jpg)`, backgroundSize: "cover", backgroundPosition: "center" }), a = t + (i * d) / 2, far = i && k === 1 ? 1.45 : 1.02; only(e, a, d / 2); tl.fromTo(e, { scale: far, x: i ? 14 : -10, y: i ? -16 : 12 }, { scale: far + 0.14, x: i ? -14 : 10, y: i ? 16 : -12, duration: d / 2, ease: "none" }, a); }
+      el("full", g, { background: "radial-gradient(circle at 50% 45%, #0000 45%, #0007)" });
     }
     if (x.kind === "split") {
       const g = el("full", $("front")), slant = look === "studio" || look === "sticker"; only(g, t, d); cuts.push([t, "in"], [t + d, "out"]); const edge = el("full", g, { background: "#fff", clipPath: slant ? "polygon(0 1118px, 100% 958px, 100% 100%, 0 100%)" : "inset(1040px 0 0 0)" }), half = el("full", g, { clipPath: slant ? "polygon(0 1132px, 100% 972px, 100% 100%, 0 100%)" : "inset(1048px 0 0 0)" }), st = stage(half, t, d, 1400);
       if (look === "kinetic") edge.remove(); copies(st, t, d, [[-90, 1560, 330, 1], [900, 1130, 190, 0]]);
-      const p = product(st, clean ? 320 : 305, 1400, clean ? 580 : 520, 600); lift(p, t, d); arrive(p, t + 0.06, -1); const own = same(x.text, v.product), T = text(st, `${BIG} ${own ? typed : spoken}`, x.text, [600, 1180, 430, 440], look === "kinetic" ? 110 : 250); speak(T, t + 0.18);
+      const p = product(st, 300, 1390, clean ? 540 : 500, 600); lift(p, t, d); arrive(p, t + 0.06, -1); const own = same(x.text, v.product), T = text(st, `${BIG} ${own ? typed : spoken}`, x.text, [570, 1170, 390, 370], look === "kinetic" ? 110 : 250); speak(T, t + 0.18);
     }
   }
 
   /* ---- the last scene ---- */
-  { const t = plan.out, d = plan.total - t, e = $("end"), told = plan.facts.length > 0, cy = v.kind === "stand" ? 1400 : told ? 1240 : 1190, st = stage(e, t, d, cy); only(e, t); cuts.push([t, "end"]);
+  { const t = plan.out, d = plan.total - t, e = $("end"), told = plan.facts.length > 0, cy = v.kind === "stand" ? 1400 : told ? 1290 : 1190, st = stage(e, t, d, cy); only(e, t); cuts.push([t, "end"]);
     copies(st, t + 0.1, d, [[-80, 700, 260, 0], [880, 830, 240, 0], [830, 1500, 400, 1], [-150, 1390, 380, 1]]);
     const T = text(st, `${BIG} ${typed}`, v.closing, [60, 180, 960, 430], look === "kinetic" ? 170 : 330); speak(T, t + 0.15); tl.to(T, { scale: 1.045, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, t + 1.7);
-    const p = product(st, 540, cy, 900, told ? 660 : 800, { floor: true }); lift(p, t, d, 1, 1.05); arrive(p, t + 0.2);
+    const p = product(st, 540, cy, 900, told ? 580 : 800, { floor: true }); lift(p, t, d, 1, 1.05); arrive(p, t + 0.2);
     const N = text(st, `${SUB} ${typed}`, v.product, [90, 625, 900, 110], look === "kinetic" ? 78 : 100); tl.fromTo(N, { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: 0.45, ease: "power2.out" }, t + 0.5);
     if (told) { const row = el("chunk " + spoken, st, { position: "absolute", left: "60px", top: "750px", width: "960px", display: "flex", flexWrap: "wrap", gap: "16px", justifyContent: "center", zIndex: 3 }); plan.facts.forEach((x, i) => { const b = el("", row, { padding: "10px 32px", borderRadius: look === "sticker" ? "8px" : "60px", background: look === "kinetic" ? "var(--ink)" : look === "studio" ? "#fff6e3" : look === "sticker" ? "#fff" : "var(--acc)", color: look === "kinetic" ? "#fff" : "#15120a", fontSize: "44px", whiteSpace: "nowrap" }); b.textContent = x; tl.fromTo(b, { scale: 0 }, { scale: 1, rotation: look === "sticker" ? (i % 2 ? 2 : -2) : 0, duration: 0.4, ease: "back.out(2)" }, t + 0.65 + i * 0.13); }); fits.push(() => { let n = 44; while (row.offsetHeight > 160 && n > 28) { n--; [...row.children].forEach((b) => (b.style.fontSize = n + "px")); } }); }
   }
@@ -192,14 +198,14 @@
   for (const k of plan.lines) {
     const end = k.t + k.d, open = plan.shots.find((x) => x.kind === "open"), from = Math.max(k.t, open ? open.t + open.d : 0); if (end - from < 0.35) continue;
     // A fact that is already on screen in large type isn't repeated below it.
-    if (k.words.some((w) => w.hot) && plan.shots.some((x) => x.kind !== "open" && !same(x.text, v.product) && Math.min(end, x.t + x.d) - Math.max(from, x.t) > (end - from) * 0.4)) continue;
+    if (k.words.some((w) => w.hot) && plan.shots.some((x) => x.kind !== "open" && x.kind !== "detail" && !same(x.text, v.product) && Math.min(end, x.t + x.d) - Math.max(from, x.t) > (end - from) * 0.4)) continue;
     // A phrase that runs across a scene change moves to where the new scene has room for it.
-    const edges = [from, ...plan.shots.flatMap((x) => [x.t, x.t + x.d]).filter((t) => t > from + 0.05 && t < end - 0.05), end], room = (t) => { const x = shotAt(t + 0.02); return { y: x?.kind === "split" ? 905 : x?.kind === "hero" ? 1640 : x?.kind === "beside" ? Math.max(capY, 1470) : capY, light: look === "kinetic" && x?.kind === "hero" }; };
+    const edges = [from, ...plan.shots.flatMap((x) => [x.t, x.t + x.d]).filter((t) => t > from + 0.05 && t < end - 0.05), end], room = (t) => { const x = shotAt(t + 0.02); return { y: x?.kind === "split" ? 905 : x?.kind === "hero" ? 1510 : x?.kind === "beside" ? Math.max(capY, 1480) : capY, light: look === "kinetic" && x?.kind === "hero" }; };
     // Spotlight shows one or two words at a time. The others keep the whole phrase.
     const pages = look !== "spotlight" ? [k.words] : k.words.reduce((a, w) => { const p = a.at(-1); if (p && p.length < 2 && [...p[0].w, ...w.w].length <= 11) p.push(w); else a.push([w]); return a; }, []);
     pages.forEach((page, i) => {
       const first = Math.max(from, i ? page[0].t : k.t), last = Math.min(end, pages[i + 1]?.[0].t ?? end); edges.slice(1).forEach((edge, n) => { const a = Math.max(first, edges[n]), b = Math.min(last, edge); if (b - a < 0.08) return; const { y, light } = room(a), e = el("cap " + spoken, $("caps"), { top: y + "px", ...(light && { color: "var(--ink)", textShadow: "none" }) });
-      const ws = page.map((w) => { const x = el((w.hot ? "hot " : "") + (w.key ? "key" : ""), e, {}, "span"); x.textContent = w.w.replace(/[,.;:।]+$/, ""); return x; }); fits.push(() => { let n = parseFloat(getComputedStyle(e).fontSize); while ((ws.some((x) => x.offsetWidth > 940) || e.offsetHeight > 300) && n > 34) e.style.fontSize = --n + "px"; });
+      const ws = page.map((w) => { const x = el((w.hot ? "hot " : "") + (w.key ? "key" : ""), e, {}, "span"); x.textContent = w.w.replace(/[,.;:।]+$/, ""); return x; }); fits.push(() => { let n = parseFloat(getComputedStyle(e).fontSize); while ((ws.some((x) => x.offsetWidth > 840) || e.offsetHeight > 300) && n > 34) e.style.fontSize = --n + "px"; });
       tl.set(e, { visibility: "visible" }, a); tl.set(e, { visibility: "hidden" }, b);
       ws.forEach((x, q) => { const at = page[q].t; if (at < a - 0.05) return; if (look === "spotlight") tl.fromTo(x, { scale: 0.72, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.12, ease: "back.out(2)" }, at); else if (look === "kinetic") tl.fromTo(x, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.26, ease: "power2.out" }, at); else if (look === "studio") tl.fromTo(x, { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.34, ease: "power2.out" }, at); else tl.fromTo(x, { scale: 0, rotation: q % 2 ? 8 : -8 }, { scale: 1, rotation: q % 2 ? 1.5 : -1.5, duration: 0.22, ease: "back.out(2.6)" }, at); });
     }); });

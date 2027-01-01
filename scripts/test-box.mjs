@@ -20,6 +20,7 @@ try {
     if (s.state === "prompt" && !/country/i.test(s.prompt.said?.text ?? "")) throw new Error(`The words in the test video were not understood: ${JSON.stringify(s.prompt.said)}`);
     if (s.state === "prompt") await post("make", { lang: "te", product: "Test product", headline: s.prompt.words.te.headlines[0], closing: s.prompt.closings.te[s.prompt.style][0] });
     if (s.state === "ready") { ok = (await (await fetch(`${at}reel.mp4`)).arrayBuffer()).byteLength > 100_000;
+      const kit = (await (await fetch(`${at}status`)).json()).reel.instagram; if (!kit.ok || !kit.cover || !(await fetch(at + kit.cover)).ok) throw new Error(`The reel is not ready for Instagram: ${JSON.stringify(kit)}`);
       // This file only exists when every step of the voice cleaning worked.
       if (!existsSync(join(process.env.DATA_DIR ?? ".data", "job/voice.wav"))) throw new Error("The voice in the test video was not cleaned"); break; }
     if (s.state === "failed" || s.state === "refused") throw new Error(s.error);

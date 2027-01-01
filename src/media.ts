@@ -55,7 +55,7 @@ export async function preparePhoto(src: string, dest: string) {
     const meta = await img.metadata();
     if (!["jpeg", "png", "webp"].includes(meta.format ?? "")) throw new Error("format");
     if (Math.min(meta.width ?? 0, meta.height ?? 0) < 300) throw new UserError("That photo is too small to look good. Take a new one with your phone camera.");
-    await img.rotate().flatten({ background: "#ffffff" }).resize(1920, 1920, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toFile(dest);
+    await img.rotate().flatten({ background: "#ffffff" }).resize(2560, 2560, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toFile(dest);
   } catch (e) {
     if (e instanceof UserError) throw e;
     throw new UserError("We couldn't open that photo. Add a JPG or PNG from your phone.");

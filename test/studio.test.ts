@@ -43,3 +43,45 @@ test("the loudness is read, whatever FFmpeg prints around it", () => {
   const j = '{\n\t"input_i" : "-20.1",\n\t"target_offset" : "0.2"\n}'; for (const log of [`[Parsed_loudnorm_8] \n${j}\n`, `x {y} ${j}\n[out#0/null @ 0x1] video:0KiB audio:984KiB muxing overhead: unknown\n`]) assert.equal(measured(log)?.input_i, "-20.1"); assert.equal(measured("nothing here"), null);
 });
 test("the Template4U files the reel needs are here", () => { for (const f of ["shimmer-sweep.html", "grain-overlay.html", "LICENSE"]) assert.ok(existsSync(`template/template4u/${f}`)); assert.match(readFileSync("template/template4u/shimmer-sweep.html", "utf8"), /shimmer-pos/); });
+
+const { closeUps, joinVoice, keepTalk, moved, tighten } = await import("../src/studio.ts"), IG = await import("../src/instagram.ts"), { hook } = await import("../src/words.ts"), { execFileSync } = await import("node:child_process"), { mkdtempSync } = await import("node:fs"), { tmpdir } = await import("node:os");
+const talk = (runs: [number, number][]) => ({ from: runs[0][0], to: runs.at(-1)![1], runs });
+test("long pauses are taken out, and no word is ever cut", () => {
+  const s = talk([[1, 3], [3.3, 4], [6, 8], [10, 12]]), keep = keepTalk(s, [], 14)!; assert.equal(keep.length, 3);
+  for (const [a, b] of s.runs) assert.ok(keep.some((k) => k.from <= a && k.to >= b), `${a}-${b}`); assert.ok(keep.reduce((n, k) => n + k.to - k.from, 0) < 9.5);
+  // A word the detector missed still stays.
+  const word = { s: 4.9, e: 5.5 }, safe = keepTalk(s, [word], 14)!; assert.ok(safe.some((k) => k.from <= word.s && k.to >= word.e - 0.2));
+  let r = 7; const rnd = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  for (let n = 0; n < 300; n++) { const runs: [number, number][] = []; let t = rnd(); while (t < 18) { const e = t + 0.05 + rnd() * 2; runs.push([t, e]); t = e + rnd() * 1.6; } const k = keepTalk(talk(runs), [], runs.at(-1)![1] + rnd()); if (!k) continue; for (const [a, b] of runs) assert.ok(k.some((x) => x.from <= a + 0.02 && x.to >= b - 0.04)); k.forEach((x, i) => assert.ok(x.to > x.from && (!i || x.from > k[i - 1].to), "pieces stay in order")); }
+});
+test("talking without long pauses, or nobody talking, is left alone", () => { assert.equal(keepTalk(talk([[0, 2], [2.4, 6]]), [], 8), null); assert.equal(keepTalk(null, [], 8), null); });
+test("words, voice and video move together when a pause goes", () => {
+  const speech = talk([[1, 3], [5, 7]]), keep = keepTalk(speech, [], 9)!, v = tighten(keep, { duration: 9, speech, said: { lang: "en", words: [{ w: "a", s: 1, e: 1.5 }, { w: "b", s: 5, e: 5.5 }] } });
+  assert.ok(v.said!.words[1].s < 3.9 && v.said!.words[1].s > v.said!.words[0].e); assert.equal(v.joins.length, 1); assert.ok(Math.abs(moved(keep, 5) - v.said!.words[1].s) < 1e-9);
+  for (const look of every) { const p = planReel(v.duration, v.speech, [], v.said, look, names, { joins: v.joins }); assert.ok(p.voice!.from + p.voice!.d <= v.duration + 0.05); assert.ok(p.cams.every((c, i) => !i || c.t > p.cams[i - 1].t)); }
+});
+test("the joined voice is as long as the joined video", async () => {
+  const dir = mkdtempSync(`${tmpdir()}/v-`); execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=f=300:r=48000:d=9", `${dir}/a.wav`]); const keep = [{ from: 0.5, to: 2 }, { from: 4, to: 6.5 }, { from: 8, to: 9.1 }], f = await joinVoice(`${dir}/a.wav`, keep, dir);
+  assert.ok(Math.abs(Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f!])) - 5.1) < 0.01); assert.equal(await joinVoice(`${dir}/none.wav`, keep, dir), null);
+});
+test("close-ups come from the detailed part of the product, and plain or small photos get none", () => {
+  const w = 300, h = 360, g = new Uint8Array(w * h), m = mask(w, h, 40, 40, 260, 340); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) g[y * w + x] = x > 150 && x < 260 ? ((x + y) % 2 ? 180 : 60) : 120;
+  const s = closeUps(g, m, w, h, 5); assert.ok(s.length >= 1); assert.ok(s[0].left / 5 >= 130 && (s[0].left + s[0].width) / 5 <= 262, JSON.stringify(s)); assert.ok(Math.abs(s[0].height / s[0].width - 16 / 9) < 0.05);
+  assert.deepEqual(closeUps(new Uint8Array(w * h).fill(120), m, w, h, 5), []); assert.deepEqual(closeUps(g, m, w, h, 2), []);
+  for (const c of closeUps(g, m, w, h, 5, true)) assert.ok((c.top + c.height / 2) / 5 >= 40 + 300 * 0.55);
+});
+test("close-ups lead up to the price, and never overlap another scene", () => {
+  for (const look of every) { const p = planReel(15, { from: 0.3, to: 14.6 }, [], say(TALK, 0.3, 14.6), look, names, { detail: true }), i = p.shots.findIndex((s) => s.kind === "detail"); assert.ok(i > 0, look); let at = 0; for (const s of p.shots) { assert.ok(s.t >= at - 0.01); at = s.t + s.d; }
+    const q = planReel(8, null, [0, 2, 4, 6], null, look, names, { detail: true }); assert.ok(q.shots.some((s) => s.kind === "detail")); let u = 0; for (const s of q.shots) { assert.ok(s.t >= u - 0.01); u = s.t + s.d; } for (let t = 0; t < q.out; t += 0.1) assert.ok(q.clips.some((c) => t >= c.t && t <= c.t + c.d) || q.shots.some((s) => (s.kind === "hero" || s.kind === "detail") && t >= s.t - 0.01 && t <= s.t + s.d + 0.01), `nothing to see at ${t}`); }
+  assert.ok(!planReel(15, { from: 0.3, to: 14.6 }, [], say(TALK, 0.3, 14.6), "studio", names).shots.some((s) => s.kind === "detail"));
+});
+test("the owner's own offer opens the reel, and the price waits", () => {
+  assert.match(hook(say(TALK, 0, 14).words)!, /free|delivery/i); assert.equal(hook(say("Only ₹200 a kilo today", 0, 3).words), null); assert.equal(hook(say("Come and see us", 0, 3).words), null);
+  const line = hook(say(TALK, 0.3, 14.6).words)!, p = planReel(15, { from: 0.3, to: 14.6 }, [], say(TALK, 0.3, 14.6), "studio", { headline: line, product: "Jalebi" }); assert.equal(p.shots.filter((s) => s.text === line).length, 1);
+});
+test("the Instagram caption holds the owner's facts once, and the checks catch a bad file", async () => {
+  const c = IG.caption({ headline: "Free home delivery", product: "Jalebi", closing: "Message us to order", style: "food" }, ["₹200 a kilo", "Free home delivery"]); assert.match(c, /^Free home delivery\nJalebi \| ₹200 a kilo\nMessage us to order\n\n#jalebi #/); assert.ok(c.length < 2200 && c.match(/#/g)!.length <= 10);
+  const dir = mkdtempSync(`${tmpdir()}/i-`), make = (f: string, ...x: string[]) => { execFileSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "testsrc=s=360x640:d=4", "-f", "lavfi", "-i", "sine=d=4", "-c:v", "libx264", "-c:a", "aac", ...x, `${dir}/${f}`]); return IG.problems(`${dir}/${f}`); };
+  assert.deepEqual(await make("ok.mp4", "-pix_fmt", "yuv420p", "-movflags", "+faststart"), []); assert.ok((await make("bad.mp4", "-pix_fmt", "yuv444p")).length === 2);
+  await IG.cover(`${dir}/ok.mp4`, 1, `${dir}/c.jpg`); assert.equal(readFileSync(`${dir}/c.jpg`)[0], 0xff);
+});

@@ -16,6 +16,28 @@ Limits: 5 reels a day per phone, 20 per internet address (`api/start.js`), plus 
 
 The rest of this file is about the full app with logins and saved reels, which runs on one computer or server.
 
+Every edit also follows a few rules that hold for short selling videos:
+
+- **The owner's best line opens the reel.** An offer, something free, or how it is made. The price is kept for its own scene later.
+- **Long pauses are taken out.** The voice detector and the recognised words both have to agree that it is quiet, so no word is cut. The picture changes size at each join.
+- **Close-ups come before the price.** Up to two details are taken from the product photo. Photos that are too small, too plain, or show a face get none.
+- **Key words stay clear of Instagram's buttons**: above the bottom 420 pixels, and away from the right edge low on the screen.
+
+### Ready for Instagram
+
+Nothing is posted yet. `src/instagram.ts` prepares what a posting tool needs, and the machine serves it once the reel is ready:
+
+| Address | What it is |
+| --- | --- |
+| `reel.mp4` | H.264 and AAC, index at the front, no edit lists |
+| `cover.jpg` | The opening picture, for `cover_url` |
+| `status` → `reel.caption` | The owner's lines and a few tags |
+| `status` → `reel.instagram.ok` | Whether the file passed the checks |
+
+The posting tool needs a professional Instagram account (business or creator) and a Meta app with `instagram_business_content_publish` or `instagram_content_publish`. Meta allows 100 posts a day per account through its API. A cover is fetched by Meta from a public address.
+
+The machine is thrown away after each reel, so a posting tool has to fetch these files, or upload them to Instagram, before the owner leaves the page.
+
 ## Run it on your computer
 
 You need [Node.js](https://nodejs.org) 22.19 or newer, and FFmpeg:

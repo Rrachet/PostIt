@@ -108,7 +108,7 @@ export function facts(words: Word[]): Fact[] {
       if (EACH.has(p[i - 1] ?? "") && !ends[i - 1]) a--;
       add(a, b, 6);
     } else if (/^\d+%$/.test(p[i])) add(i, OFFER.has(next(1)) ? i + 1 : i, OFFER.has(next(1)) ? 6 : 1);
-    else if (FREE.has(p[i])) { const n = HOME.has(next(1)) && DELIVERY.has(next(2)) ? 2 : DELIVERY.has(next(1)) || (next(1) && !DULL.has(next(1))) ? 1 : 0; if (n) add(i, i + n, 5); }
+    else if (FREE.has(p[i])) { const n = HOME.has(next(1)) && DELIVERY.has(next(2)) ? 2 : DELIVERY.has(next(1)) || (next(1) && !DULL.has(next(1)) && !HOME.has(next(1))) ? 1 : 0; if (n) add(i, i + n, 5); }
     else if (HOME.has(p[i]) && DELIVERY.has(next(1)) && !FREE.has(p[i - 1] ?? "")) add(i, i + 1, 4);
     else if (["hand", "home"].includes(p[i]) && next(1) === "made") add(i, next(2) && !DULL.has(next(2)) ? i + 2 : i + 1, 4);
     else if (["हाथ", "घर"].includes(p[i]) && next(1) && /^बन|^बुन/.test(next(2))) add(i, i + 2, 4);
@@ -150,11 +150,14 @@ export function spell(words: Word[], product: string): Word[] {
   return words.map((x) => { const p = plain(x.w), n = names.find((n) => p !== plain(n) && p[0] === plain(n)[0] && Math.abs(p.length - plain(n).length) <= 2 && bones(p) === bones(n)); return n ? { ...x, w: n.toLowerCase() + (/[.,!?]+$/.exec(x.w)?.[0] ?? "") } : x; });
 }
 
-const MISHEARD: Record<string, string> = { "क्री": "फ्री", hullo: "Hello", holloa: "Hello" };
+const MISHEARD: Record<string, string> = { "क्री": "फ्री", hullo: "Hello", deliververy: "delivery", holloa: "Hello" };
 /** Puts right what the recogniser often gets wrong and nobody would say. */
 export const mend = (words: Word[]): Word[] => words.map((x) => { const m = MISHEARD[plain(x.w)]; return m ? { ...x, w: m + (/[.,!?।]+$/.exec(x.w)?.[0] ?? "") } : x; });
 
 const STOPS = set("है हैं था थे ఉంది ఉన్నాయి ఉన్నాం రండి చూడండి");
+/** The owner's own strongest line for the opening: an offer, something free, or how it is made. The price is kept for later in the reel. Null when nothing said is strong enough, or when it is all there is to show. */
+export function hook(words: Word[]): string | null { const all = facts(words), strong = all.filter((f) => f.score >= 4 && !/^₹|₹/.test(f.text)); return all.length > 1 && strong[0] ? strong[0].text : null; }
+
 /** Splits the words into subtitles of a few words, breaking where the speaker does. */
 export function lines(words: Word[], room = 20): Word[][] {
   const out: Word[][] = [];
